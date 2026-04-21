@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Arbre Généalogique</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+<!-- Supabase JS SDK (clé anon publique — lecture Realtime uniquement) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+<!-- Injecté par Netlify au build via _config.js — voir DEPLOY.md -->
+<!-- En dev local, créer public/_config.js avec le contenu ci-dessous -->
+<!-- window.SUPABASE_URL = 'https://xxxx.supabase.co'               -->
+<!-- window.SUPABASE_ANON_KEY = 'eyJ...'                            -->
+<script src="/_config.js" onerror="console.warn('_config.js manquant — Realtime désactivé')"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #f5f0e8;
+  --bg2:       #ede8de;
+  --surface:   #faf8f4;
+  --border:    rgba(100,85,60,0.18);
+  --border2:   rgba(100,85,60,0.32);
+  --text:      #2c2418;
+  --text2:     #6b5d48;
+  --text3:     #9c8e7a;
+  --accent:    #7c5c2e;
+  --accent2:   #b8893d;
+  --blue:      #3d6b8e;
+  --blue-lt:   #d6e8f5;
+  --blue-mid:  #8fb8d4;
+  --gold:      #c9973a;
+  --gold-lt:   #f5ecd3;
+  --danger:    #8e3d3d;
+  --danger-lt: #f5d6d6;
+  --panel-w:   280px;
+  --radius:    10px;
+  --shadow:    0 2px 12px rgba(44,36,24,0.10);
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  z-index: 10;
+  gap: 12px;
+}
+.logo {
+  font-family: 'Lora', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+.logo span { font-style: italic; font-weight: 400; color: var(--accent2); }
+.header-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; margin-left: auto; }
+.hbtn {
+  padding: 6px 13px;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--text2);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.hbtn:hover { background: var(--bg2); color: var(--text); }
+
+
+/* ── Main ── */
+main { flex: 1; display: flex; overflow: hidden; }
+
+/* ── Canvas ── */
+#canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(184,137,61,0.04) 0%, transparent 60%),
+    radial-gradient(circle at 80% 70%, rgba(61,107,142,0.04) 0%, transparent 60%),
+    var(--bg);
+}
+#canvas-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(100,85,60,0.12) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+svg#tree { width: 100%; height: 100%; position: relative; z-index: 1; touch-action: none; }
+svg#tree.cur-grab     { cursor: grab; }
+svg#tree.cur-grabbing { cursor: grabbing; }
+
+/* ── Empty state ── */
+#empty-state {
+  display: none;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  text-align: center;
+  z-index: 5;
+}
+#empty-state.visible { display: block; }
+.empty-icon  { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+.empty-title { font-family: 'Lora', serif; font-size: 22px; color: var(--text2); margin-bottom: 8px; }
+.empty-sub   { font-size: 14px; color: var(--text3); margin-bottom: 24px; }
+.start-btn {
+  padding: 12px 28px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: background 0.15s, transform 0.1s;
+}
+.start-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+
+/* ── Zoom ── */
+.zoom-bar {
+  position: absolute;
+  bottom: 16px; right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  z-index: 5;
+}
+.zbtn {
+  width: 32px; height: 32px;
+  background: transparent;
+  border: none;
+  color: var(--text2);
+  font-size: 17px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.12s;
+}
+.zbtn:hover { background: var(--bg2); color: var(--text); }
+.zbtn:not(:last-child) { border-bottom: 1px solid var(--border); }
+.zbtn.reset { font-size: 12px; }
+
+/* ── Panel ── */
+#panel {
+  width: var(--panel-w);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.panel-header { padding: 16px 18px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.panel-name {
+  font-family: 'Lora', serif;
+  font-size: 17px;
+  color: var(--text);
+  margin-bottom: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.panel-sub  { font-size: 12px; color: var(--text3); }
+.panel-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.panel-empty { text-align: center; padding: 40px 20px; color: var(--text3); font-size: 13px; line-height: 1.7; }
+.panel-empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
+
+.field-group { display: flex; flex-direction: column; gap: 5px; }
+.field-label { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+.field-input {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  transition: border-color 0.15s;
+}
+.field-input:focus { outline: none; border-color: var(--accent2); background: var(--surface); }
+.member-preview {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 13px;
+  background: var(--bg2);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.av {
+  width: 44px; height: 44px;
+  border-radius: 8px;
+  background: var(--blue-lt);
+  border: 1.5px solid var(--blue-mid);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; flex-shrink: 0;
+}
+.av img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.av-name { font-weight: 500; font-size: 14px; }
+.av-gen  { font-size: 11px; color: var(--text3); }
+.upload-label {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--border2);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text2);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.upload-label:hover { background: var(--bg2); border-color: var(--accent2); color: var(--accent); }
+.divider { height: 1px; background: var(--border); margin: 2px 0; }
+.section-title { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+.action-btn {
+  width: 100%;
+  padding: 9px 13px;
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  display: flex; align-items: center; gap: 9px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.action-btn:hover { background: var(--bg2); }
+.action-btn.accent { border-color: var(--gold); color: var(--accent); }
+.action-btn.accent:hover { background: var(--gold-lt); }
+.action-btn.danger { border-color: #d4a0a0; color: var(--danger); }
+.action-btn.danger:hover { background: var(--danger-lt); }
+.btn-ico { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+.union-card {
+  background: var(--gold-lt);
+  border: 1px solid rgba(201,151,58,0.3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.union-card-title { font-size: 11px; font-weight: 500; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.person-chip {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.6);
+  font-size: 12px; cursor: pointer;
+  transition: background 0.12s;
+}
+.person-chip:hover { background: rgba(255,255,255,0.9); }
+.chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue-mid); flex-shrink: 0; }
+.chip-dot.child { background: var(--accent2); }
+
+/* ── Réordonnancement ── */
+.order-row { display: flex; align-items: center; gap: 4px; }
+.order-row .person-chip { flex: 1; }
+.order-btn {
+  width: 26px; height: 26px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 5px;
+  color: var(--text2);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.1s;
+  padding: 0;
+}
+.order-btn:hover:not([disabled]) { background: var(--gold-lt); border-color: var(--gold); color: var(--accent); }
+.order-btn[disabled] { opacity: 0.25; cursor: default; }
+
+/* ── SVG ── */
+.card-bg          { fill: #faf8f4; stroke: #8fb8d4; stroke-width: 1.5; }
+.card-bg.selected { stroke: #3d6b8e; stroke-width: 2.5; fill: #d6e8f5; }
+.sil              { fill: #8fb8d4; }
+.sil.sel          { fill: #3d6b8e; }
+.union-ring           { fill: #f5ecd3; stroke: #c9973a; stroke-width: 1.2; cursor: pointer; }
+.union-ring.sel-union { stroke: #7c5c2e; stroke-width: 2.5; }
+.union-node-grp:hover .union-ring { stroke: #b8893d; }
+.link-child       { stroke: #b8a898; stroke-width: 1.5; fill: none; }
+.link-spouse      { stroke: #c9973a; stroke-width: 1.5; fill: none; opacity: 0.7; }
+.gen-band-even    { fill: rgba(184,137,61,0.04); }
+.gen-band-odd     { fill: rgba(61,107,142,0.03); }
+.gen-lbl          { fill: #9c8e7a; font-size: 10px; font-weight: 500; }
+
+/* ── Modal ── */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(44,36,24,0.35); z-index:100; align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--surface); border-radius:14px; padding:28px; width:340px; box-shadow:0 8px 40px rgba(44,36,24,0.2); border:1px solid var(--border); }
+.modal h3 { font-family:'Lora',serif; font-size:18px; margin-bottom:16px; }
+.modal-actions { display:flex; gap:8px; margin-top:20px; justify-content:flex-end; }
+.mbtn { padding:8px 18px; border-radius:7px; border:1px solid var(--border2); background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; }
+.mbtn:hover { background:var(--bg2); }
+.mbtn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+.mbtn.primary:hover { background:var(--accent2); }
+
+/* ── Toast ── */
+#toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--text); color:#fff; padding:10px 20px; border-radius:8px; font-size:13px; opacity:0; transition:opacity 0.2s,transform 0.2s; pointer-events:none; z-index:200; }
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+/* ── Mobile responsive ── */
+#btn-panel-toggle { display: none; }
+#panel-backdrop   { display: none; }
+#panel-handle     { display: none; }
+
+@media (max-width: 640px) {
+  .logo span { display: none; }
+  #sync-indicator { display: none; }
+
+  #btn-panel-toggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text2); font-size: 20px; cursor: pointer; flex-shrink: 0;
+  }
+  #btn-panel-toggle:hover { background: var(--bg2); }
+  #btn-panel-toggle.panel-is-open { background: var(--bg2); color: var(--accent); border-color: var(--accent2); }
+
+  /* Bandeau en haut : main passe en colonne, panel remonte via order */
+  main { flex-direction: column; }
+
+  #panel {
+    order: -1;           /* se place AU-DESSUS du canvas */
+    width: 100%;
+    max-height: 0;
+    overflow: hidden;
+    border-left: none;
+    border-bottom: 1px solid var(--border);
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
+    box-shadow: 0 3px 12px rgba(44,36,24,0.10);
+  }
+  #panel.mobile-open { max-height: 48vh; }
+
+  .zoom-bar { right: 8px; bottom: 12px; }
+
+  /* ── Panel compact mobile ── */
+  .panel-header { padding: 10px 12px 8px; }
+  .panel-name   { font-size: 15px; }
+  .panel-sub    { font-size: 11px; }
+
+  .mob-top {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px 6px;
+  }
+  .mob-top .av { width: 36px; height: 36px; border-radius: 7px; flex-shrink: 0; }
+  .mob-top .field-input { font-size: 14px; padding: 6px 9px; }
+  .mob-top-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+  .mob-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px 10px 10px;
+  }
+  .mob-btn {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 9px 6px; border-radius: 8px;
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 500; cursor: pointer; text-align: center;
+    white-space: nowrap; overflow: hidden;
+  }
+  .mob-btn:hover  { background: var(--bg2); }
+  .mob-btn.accent { border-color: var(--gold); color: var(--accent); }
+  .mob-btn.accent:hover { background: var(--gold-lt); }
+  .mob-btn.danger { border-color: #d4a0a0; color: var(--danger); }
+  .mob-btn.danger:hover { background: var(--danger-lt); }
+  .mob-btn.span2  { grid-column: span 2; }
+
+  .mob-section { font-size: 10px; font-weight: 500; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 6px 12px 3px; }
+  .mob-chips { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 6px; }
+  .mob-chips .person-chip { font-size: 12px; padding: 4px 8px; }
+  .mob-add-child { margin: 4px 10px 8px; width: calc(100% - 20px); }
+  .mob-union-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    padding: 0 4px 6px;
+  }
+  .mob-union-col { min-width: 0; }
+  .mob-union-col .mob-section { padding: 4px 8px 3px; }
+  .mob-union-col .mob-chips { padding: 0 4px 4px; }
+  .mob-union-col .mob-chips .person-chip { font-size: 11px; padding: 4px 6px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app" style="display:flex;flex-direction:column;height:100dvh;overflow:hidden">
+<header>
+  <div class="logo">Arbre <span>Généalogique</span></div>
+
+  <div class="header-actions">
+    <button id="btn-panel-toggle" title="Afficher/masquer le panneau">☰</button>
+    <div id="sync-indicator" title="Synchronisation temps réel" style="
+      display:flex;align-items:center;gap:5px;font-size:11px;
+      color:var(--text3);padding:4px 8px;border-radius:6px;
+      border:1px solid var(--border);background:var(--bg2)">
+      <span id="sync-dot" style="width:7px;height:7px;border-radius:50%;background:#9c8e7a;flex-shrink:0"></span>
+      <span id="sync-label">—</span>
+    </div>
+    <button class="hbtn" id="btn-export">⬇ SVG</button>
+    <button class="hbtn" id="btn-reset">↺ Reset</button>
+  </div>
+</header>
+
+<main>
+  <div id="canvas-wrap">
+    <svg id="tree"></svg>
+    <div id="empty-state">
+      <div class="empty-icon">🌳</div>
+      <div class="empty-title">Commencez votre arbre</div>
+      <div class="empty-sub">Créez le membre racine pour démarrer.<br>Ajoutez ensuite conjoints et enfants.</div>
+      <button class="start-btn" id="btn-start">+ Créer le membre racine</button>
+    </div>
+    <div class="zoom-bar">
+      <button class="zbtn" id="zoom-in">+</button>
+      <button class="zbtn" id="zoom-out">−</button>
+      <button class="zbtn reset" id="zoom-reset">⌖</button>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="panel-handle"></div>
+    <div class="panel-header">
+      <div class="panel-name" id="panel-name">Arbre généalogique</div>
+      <div class="panel-sub"  id="panel-sub">Sélectionnez un membre</div>
+    </div>
+    <div class="panel-body" id="panel-body">
+      <div class="panel-empty">
+        <div class="panel-empty-icon">👆</div>
+        Cliquez sur un membre<br>pour voir ses informations<br>et actions disponibles.
+      </div>
+    </div>
+  </div>
+</main>
+</div><!-- #app -->
+<div id="panel-backdrop"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">Nouveau membre</h3>
+    <div class="field-group">
+      <label class="field-label" for="modal-input">Prénom</label>
+      <input class="field-input" id="modal-input" placeholder="Entrez un prénom..." autocomplete="off"/>
+    </div>
+    <div class="modal-actions">
+      <button class="mbtn" id="modal-cancel">Annuler</button>
+      <button class="mbtn primary" id="modal-confirm">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal" style="width:400px;max-width:92vw">
+    <h3 style="color:var(--danger)">⚠️ Confirmer la suppression</h3>
+    <div id="modal-delete-body" style="font-size:13px;line-height:1.6;max-height:50vh;overflow-y:auto"></div>
+    <div class="modal-actions">
+      <button class="mbtn" id="modal-delete-cancel">Annuler</button>
+      <button class="mbtn" id="modal-delete-confirm" style="background:var(--danger);color:#fff;border-color:var(--danger)">Supprimer définitivement</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ═══════════════════════════
+   CONSTANTES
+═══════════════════════════ */
+const NS             = 'http://www.w3.org/2000/svg';
+const CW             = 80, CH = 96, HGAP = 28, VGAP = 100;
+const CLICK_THRESHOLD = 5; // px — mouvement minimal pour déclencher un drag
+
+const GEN_LABELS = [
+  'Arrière-arrière-grands-parents','Arrière-grands-parents',
+  'Grands-parents','Parents','Enfants',
+  'Petits-enfants','Arrière-petits-enfants',
+];
+
+function setCursor(state){
+  const cl = svgEl.classList;
+  cl.remove('cur-grab','cur-grabbing');
+  if(state==='panning') cl.add('cur-grabbing');
+  else cl.add('cur-grab');
+}
+
+/* ═══════════════════════════
+   AUTH
+═══════════════════════════ */
+let APP_PASSWORD = sessionStorage.getItem('app_pwd') || '';
+
+function getHeaders(){
+  return { 'Content-Type':'application/json', 'x-app-password': APP_PASSWORD };
+}
+
+async function checkLogin(){
+  const res = await fetch('/api/members', { headers: getHeaders() });
+  return res.status !== 401;
+}
+
+function showLoginScreen(){
+  document.getElementById('app').style.display='none';
+  const div=document.createElement('div');
+  div.id='login-screen';
+  div.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:9999';
+  div.innerHTML=`
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:36px;width:320px;text-align:center;box-shadow:var(--shadow)">
+      <div style="font-family:Lora,serif;font-size:22px;color:var(--accent);margin-bottom:6px">Arbre <em>Généalogique</em></div>
+      <div style="font-size:13px;color:var(--text3);margin-bottom:24px">Entrez le mot de passe pour accéder</div>
+      <input id="pwd-input" type="password" placeholder="Mot de passe…"
+        style="width:100%;padding:10px 12px;border:1px solid var(--border2);border-radius:8px;
+               font-size:14px;background:var(--bg);color:var(--text);margin-bottom:12px"/>
+      <div id="pwd-error" style="color:#a32d2d;font-size:12px;margin-bottom:10px;display:none">Mot de passe incorrect</div>
+      <button id="pwd-btn" style="width:100%;padding:11px;background:var(--accent);color:#fff;
+        border:none;border-radius:8px;font-size:14px;font-family:DM Sans,sans-serif;cursor:pointer">
+        Accéder
+      </button>
+    </div>`;
+  document.body.appendChild(div);
+  const inp=document.getElementById('pwd-input');
+  const btn=document.getElementById('pwd-btn');
+  const err=document.getElementById('pwd-error');
+  async function tryLogin(){
+    APP_PASSWORD=inp.value;
+    const ok=await checkLogin();
+    if(ok){
+      sessionStorage.setItem('app_pwd',APP_PASSWORD);
+      div.remove();
+      document.getElementById('app').style.display='flex';
+      initApp();
+    } else {
+      err.style.display='block';
+      inp.focus();
+    }
+  }
+  btn.addEventListener('click',tryLogin);
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') tryLogin(); });
+  inp.focus();
+}
+
+/* ═══════════════════════════
+   STATE
+═══════════════════════════ */
+let state = { members:{}, unions:{} };
+let selectedId = null;
+let selectedUnionId = null;
+
+/* ── Couche API ── */
+async function api(method, path, body){
+  const res = await fetch('/api/'+path, {
+    method,
+    headers: getHeaders(),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if(!res.ok){
+    const e = await res.json().catch(()=>({error:'Erreur réseau'}));
+    throw new Error(e.error||'Erreur');
+  }
+  return res.json();
+}
+
+async function loadState(){
+  const data = await api('GET','members');
+  state.members = data.members || {};
+  state.unions  = data.unions  || {};
+}
+
+async function createRoot(name){
+  const { member } = await api('POST','members',{ name:name||'Ancêtre', gen:0, offset_x:0 });
+  state.members[member.id]={ id:member.id, name:member.name, gen:0, offsetX:0,
+    photo:null, thumb:member.thumb_url||null, photoUrl:member.photo_url||null, unions:[] };
+  markLocal(member.id);
+  return member.id;
+}
+
+async function addSpouse(mid, name){
+  const m=state.members[mid];
+  const { member: sp } = await api('POST','members',{ name:name||'Conjoint', gen:m.gen, offset_x:0 });
+  const { union } = await api('POST','unions',{ spouseIds:[mid, sp.id] });
+  state.members[sp.id]={ id:sp.id, name:sp.name, gen:m.gen, offsetX:0, photo:null, thumb:null, unions:[union.id] };
+  state.unions[union.id]={ id:union.id, spouses:[mid,sp.id], children:[] };
+  m.unions.push(union.id);
+  markLocal(sp.id);
+  markLocal(union.id);
+  return { spouseId:sp.id, unionId:union.id };
+}
+
+async function addChild(unionId, name){
+  const u=state.unions[unionId];
+  const parentGen=state.members[u.spouses[0]]?.gen??0;
+  const gen=parentGen+1;
+  const { member: child } = await api('POST','members',{ name:name||'Enfant', gen, offset_x:0 });
+  await api('PUT','unions',{ unionId, childId:child.id });
+  state.members[child.id]={ id:child.id, name:child.name, gen, offsetX:0, photo:null, thumb:null, unions:[] };
+  u.children.push(child.id);
+  markLocal(child.id);
+  return child.id;
+}
+
+function computeDeleteImpact(mid){
+  const memberIds=new Set();
+  const unionIds=new Set();
+  function collect(id){
+    if(memberIds.has(id)) return;
+    memberIds.add(id);
+    Object.entries(state.unions).forEach(([uid,u])=>{
+      if(u.spouses.includes(id)){
+        unionIds.add(uid);
+        u.children.forEach(cid=>collect(cid));
+      }
+    });
+  }
+  collect(mid);
+  return { memberIds:[...memberIds], unionIds:[...unionIds] };
+}
+
+async function deleteMember(mid){
+  const { memberIds } = computeDeleteImpact(mid);
+  await api('DELETE','members', memberIds.length>1 ? { ids:memberIds } : { id:mid });
+  // Nettoyer le state local
+  memberIds.forEach(id=>{
+    Object.keys(state.unions).forEach(uid=>{
+      const u=state.unions[uid];
+      u.spouses=u.spouses.filter(s=>s!==id);
+      u.children=u.children.filter(c=>c!==id);
+      if(u.spouses.length<=1) delete state.unions[uid];
+    });
+    delete state.members[id];
+    if(selectedId===id) selectedId=null;
+  });
+}
+
+function confirmDeleteMember(mid, onConfirm){
+  const m=state.members[mid];
+  if(!m) return;
+  const { memberIds, unionIds }=computeDeleteImpact(mid);
+  const others=memberIds.filter(id=>id!==mid);
+
+  let html=`<p>Vous êtes sur le point de supprimer :<br><strong>${m.name}</strong></p>`;
+
+  if(unionIds.length){
+    html+=`<p style="margin-top:10px"><strong>Unions supprimées (${unionIds.length}) :</strong></p><ul style="margin:4px 0 0 16px">`;
+    unionIds.forEach(uid=>{
+      const u=state.unions[uid];
+      if(!u) return;
+      const spouseNames=u.spouses.filter(s=>s!==mid).map(s=>state.members[s]?.name||'?').join(' & ');
+      html+=`<li>${spouseNames ? 'Union avec '+spouseNames : 'Union'}</li>`;
+    });
+    html+=`</ul>`;
+  }
+
+  if(others.length){
+    html+=`<p style="margin-top:10px"><strong>Membres aussi supprimés (descendants – ${others.length}) :</strong></p><ul style="margin:4px 0 0 16px">`;
+    others.forEach(id=>{ html+=`<li>${state.members[id]?.name||id}</li>`; });
+    html+=`</ul>`;
+  }
+
+  html+=`<p style="margin-top:12px;color:var(--danger);font-weight:600">Cette action est irréversible.</p>`;
+
+  document.getElementById('modal-delete-body').innerHTML=html;
+  document.getElementById('modal-delete').classList.add('open');
+  document.getElementById('modal-delete-confirm').onclick=()=>{
+    document.getElementById('modal-delete').classList.remove('open');
+    onConfirm();
+  };
+}
+
+document.getElementById('modal-delete-cancel').addEventListener('click',()=>{
+  document.getElementById('modal-delete').classList.remove('open');
+});
+document.getElementById('modal-delete').addEventListener('click',e=>{
+  if(e.target===document.getElementById('modal-delete'))
+    document.getElementById('modal-delete').classList.remove('open');
+});
+
+async function renameMember(mid, name){
+  if(!state.members[mid]) return;
+  state.members[mid].name=name||'?';
+  await api('PUT','members',{ id:mid, name:name||'?' });
+}
+
+
+function pixelate(dataUrl,cb){
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas'); c.width=32; c.height=32;
+    const ctx=c.getContext('2d'); ctx.imageSmoothingEnabled=false;
+    const t=document.createElement('canvas'); t.width=8; t.height=8;
+    t.getContext('2d').drawImage(img,0,0,8,8); ctx.drawImage(t,0,0,32,32);
+    cb(c.toDataURL());
+  }; img.src=dataUrl;
+}
+
+async function uploadPhoto(mid, originalBase64, thumbBase64, mimeType){
+  const { photoUrl, thumbUrl } = await api('POST','upload',{
+    memberId:mid, originalBase64, thumbBase64, mimeType
+  });
+  state.members[mid].photoUrl=photoUrl;
+  state.members[mid].thumb=thumbUrl;
+  return { photoUrl, thumbUrl };
+}
+
+/* ═══════════════════════════════════════════════════════
+   LAYOUT — Top-down par sous-arbre
+   ───────────────────────────────────────────────────────
+   RÈGLES FONDAMENTALES (à respecter dans toute modification)
+
+   R1. uX[uid]  = mean(mX[enfants])   [si union avec enfants]
+              = mean(mX[conjoints])  [si union sans enfants]
+       → Le nœud union est centré sur ses enfants (après résolution des collisions).
+       → Sans enfants, centré entre les conjoints (pas d'autre référence).
+       → Recalculé systématiquement en étape 4 — ne jamais sauter cette étape.
+
+   R2. mX[conjoint] = uX[uid] ± STEP/2
+       → Les conjoints sont symétriques autour du nœud union (étape 4b).
+       → L'ordre gauche/droite suit orderedRow() (ordre dans la génération).
+       → Exception : membres "pivot" (remariages multiples avec enfants) — leur X
+         est la moyenne de leurs uX, ils ne sont pas déplacés par étape 4b.
+
+   R3. mean(mX[enfants]) = uX[uid]
+       → Les enfants sont centrés collectivement sous l'union.
+       → Chaque enfant reçoit une tranche de largeur memberWidth(cid).
+
+   R4. shiftSubtree() déplace toujours l'arbre entier (membre + unions + conjoints + enfants)
+       → Jamais de repositionnement isolé d'un seul nœud après l'étape 2.
+       → Garantit que R1/R2/R3 restent vrais après résolution des collisions.
+
+   R5. memberWidth(mid) ≥ STEP ; unionWidth(uid) ≥ STEP*2
+       → Plancher minimal pour que deux conjoints tiennent toujours côte à côte.
+
+   PIPELINE (ordre immuable) :
+     0. orderedRow(g)   — ordre des membres par génération (couples adjacents)
+     1. memberWidth /
+        unionWidth      — largeurs bottom-up (récursif, mémoïsé)
+     2. placeUnion /
+        placeMember     — positions top-down (récursif, mémoïsé via mX/uX != null)
+     3. shiftSubtree    — résolution des chevauchements par génération
+     4. recalcul uX     — recalage final uX = milieu exact des conjoints (R1)
+     5. recentrage      — translation globale pour centrer sur x=0
+═══════════════════════════════════════════════════════ */
+function layout(){
+  const members=state.members, unions=state.unions;
+  const mIds=Object.keys(members);
+  if(!mIds.length) return { nodes:[], links:[], maxGen:0 };
+
+  const maxGen=Math.max(0,...mIds.map(id=>members[id].gen));
+  const byGen={};
+  for(let g=0;g<=maxGen;g++) byGen[g]=[];
+  mIds.forEach(id=>byGen[members[id].gen].push(id));
+
+  const STEP=CW+HGAP;
+
+  /* ─── Étape 0 : ordre dans chaque ligne (couples adjacents, pivot au centre) ─── */
+  const orderedCache={};
+  function orderedRow(g){
+    if(orderedCache[g]) return orderedCache[g];
+    const ids=[...byGen[g]||[]];
+    const placed=new Set(); const result=[];
+    const localU=Object.values(unions).filter(u=>
+      u.spouses.length>=2 && u.spouses.every(s=>ids.includes(s))
+    );
+    const usedU=new Set();
+    const pivots=new Set(ids.filter(id=>
+      localU.filter(u=>u.spouses.includes(id)).length>=2
+    ));
+    pivots.forEach(pid=>{
+      const myU=(members[pid]?.unions||[])
+        .map(uid=>localU.find(u=>u.id===uid)).filter(Boolean);
+      const grp=[];
+      myU.forEach(u=>{
+        if(usedU.has(u.id)) return; usedU.add(u.id);
+        u.spouses.filter(s=>s!==pid).forEach(s=>{
+          if(!placed.has(s)){placed.add(s);grp.push(s);}
+        });
+        if(!placed.has(pid)){placed.add(pid);grp.push(pid);}
+      });
+      grp.forEach(id=>result.push(id));
+    });
+    // Phase 1 : frères/sœurs groupés — évite que les "conjoints de conjoints"
+    // s'intercalent entre frères. On cherche les unions parentes (enfants dans
+    // cette gen, conjoints dans une gen inférieure) et on les trie par leur
+    // position dans orderedRow(gen parente) — déjà mémoïsé (traitement 0→max).
+    const parentUnionsInRow=Object.values(unions).filter(u=>
+      u.children.some(c=>ids.includes(c)&&!placed.has(c))&&
+      u.spouses.every(s=>!members[s]||members[s].gen<g)
+    );
+    parentUnionsInRow.sort((ua,ub)=>{
+      const spA=ua.spouses[0], spB=ub.spouses[0];
+      if(!spA&&!spB) return 0; if(!spA) return 1; if(!spB) return -1;
+      const gA=members[spA]?.gen??0, gB=members[spB]?.gen??0;
+      if(gA!==gB) return gA-gB;
+      const row=orderedRow(gA);
+      const posA=Math.min(...ua.spouses.map(s=>{const i=row.indexOf(s);return i<0?Infinity:i;}));
+      const posB=Math.min(...ub.spouses.map(s=>{const i=row.indexOf(s);return i<0?Infinity:i;}));
+      return posA-posB;
+    });
+    parentUnionsInRow.forEach(pu=>{
+      pu.children.filter(c=>ids.includes(c)).forEach(sib=>{
+        if(placed.has(sib)) return;
+        placed.add(sib); result.push(sib);
+        // Conjoint de ce frère/sœur (localU) placé immédiatement adjacent
+        localU.forEach(u=>{
+          if(usedU.has(u.id)||!u.spouses.includes(sib)) return;
+          usedU.add(u.id);
+          u.spouses.filter(s=>s!==sib&&!placed.has(s)).forEach(s=>{placed.add(s);result.push(s);});
+        });
+      });
+    });
+    // Phase 2 : couples restants (aucun des deux n'a de parent tracé dans cet arbre)
+    localU.forEach(u=>{
+      if(usedU.has(u.id)) return; usedU.add(u.id);
+      u.spouses.forEach(s=>{if(!placed.has(s)){placed.add(s);result.push(s);}});
+    });
+    // Phase 3 : membres résiduels
+    ids.forEach(id=>{if(!placed.has(id)){placed.add(id);result.push(id);}});
+    orderedCache[g]=result;
+    return result;
+  }
+  for(let g=0;g<=maxGen;g++) orderedRow(g);
+
+  /* ─── Étape 1 : largeur de sous-arbre (bottom-up) ─── */
+  const mWidth={}, uWidth={};
+
+  function unionWidth(uid){
+    if(uWidth[uid]!=null) return uWidth[uid];
+    const u=unions[uid]; if(!u){ uWidth[uid]=STEP*2; return STEP*2; }
+    if(!u.children.length){ uWidth[uid]=STEP*2; return STEP*2; }
+    const total=u.children.reduce((s,cid)=>s+memberWidth(cid),0)
+                +Math.max(0,u.children.length-1)*HGAP;
+    uWidth[uid]=Math.max(STEP*2, total);
+    return uWidth[uid];
+  }
+
+  function memberWidth(mid){
+    if(mWidth[mid]!=null) return mWidth[mid];
+    const m=members[mid]; if(!m){ mWidth[mid]=STEP; return STEP; }
+    const parentU=m.unions.map(uid=>unions[uid]).filter(u=>u&&u.children.length>0);
+    const emptyU =m.unions.map(uid=>unions[uid]).filter(u=>u&&u.children.length===0);
+    if(!parentU.length && !emptyU.length){ mWidth[mid]=STEP; return STEP; }
+    const wChildren=parentU.length>0
+      ? parentU.reduce((s,u)=>s+unionWidth(u.id),0)+Math.max(0,parentU.length-1)*HGAP
+      : 0;
+    const wEmpty=emptyU.reduce((s,u)=>s+(u.spouses.find(s2=>s2!==mid)?STEP:0),0);
+    mWidth[mid]=Math.max(STEP, wChildren+wEmpty);
+    return mWidth[mid];
+  }
+
+  mIds.forEach(id=>memberWidth(id));
+
+  /* ─── Étape 2 : placement top-down ───
+     placeUnion(uid, centerX) :
+       - pose les deux conjoints à centerX ± STEP/2
+       - pose les enfants centrés sous centerX
+     placeMember(mid, centerX) :
+       - si feuille : mX[mid] = centerX
+       - si une union avec enfants : centerX = centre de l'union → délègue à placeUnion
+       - si remariages : étale les unions, pivot au barycentre
+     Invariant : mX[mid] est TOUJOURS fixé par placeUnion (pas par placeMember)
+     quand mid a des enfants, afin que mid soit à ±STEP/2 et non à centerX. */
+
+  const mX={}, uX={};
+
+  function placeUnion(uid, centerX){
+    const u=unions[uid]; if(!u||uX[uid]!=null) return;
+    uX[uid]=centerX;
+    // Placer les deux conjoints selon leur ordre dans la ligne
+    const [a,b]=u.spouses;
+    if(a && b){
+      const g=members[a]?.gen ?? members[b]?.gen ?? 0;
+      const row=orderedRow(g);
+      const aIdx=row.indexOf(a), bIdx=row.indexOf(b);
+      const leftId=aIdx<=bIdx?a:b, rightId=aIdx<=bIdx?b:a;
+      if(mX[leftId]==null)  mX[leftId] =centerX-STEP/2;
+      if(mX[rightId]==null) mX[rightId]=centerX+STEP/2;
+    } else if(a && mX[a]==null){ mX[a]=centerX; }
+    // Placer les enfants centrés sous l'union
+    if(!u.children.length) return;
+    const totalW=u.children.reduce((s,cid)=>s+memberWidth(cid),0)
+                 +Math.max(0,u.children.length-1)*HGAP;
+    let curX=centerX-totalW/2;
+    u.children.forEach(cid=>{
+      const w=memberWidth(cid);
+      placeMember(cid, curX+w/2);
+      curX+=w+HGAP;
+    });
+  }
+
+  function placeMember(mid, centerX){
+    if(mX[mid]!=null) return;
+    const m=members[mid]; if(!m) return;
+    const parentU=m.unions.map(uid=>unions[uid]).filter(u=>u&&u.children.length>0);
+
+    if(!parentU.length){
+      // Feuille (ou conjoint sans enfants communs) : position = centerX
+      mX[mid]=centerX;
+      // Placer les conjoints des unions sans enfants — slot par côté pour éviter collisions
+      const row=orderedRow(m.gen);
+      const midIdx=row.indexOf(mid);
+      let leftSlot=1, rightSlot=1;
+      m.unions.forEach(uid=>{
+        const u=unions[uid]; if(!u||uX[uid]!=null) return;
+        const partner=u.spouses.find(s=>s!==mid);
+        if(!partner||mX[partner]!=null) return;
+        const pIdx=row.indexOf(partner);
+        const pRight=pIdx<0||pIdx>midIdx;
+        if(pRight){
+          mX[partner]=centerX+rightSlot*STEP;
+          uX[uid]=centerX+(rightSlot-0.5)*STEP;
+          rightSlot++;
+        } else {
+          mX[partner]=centerX-leftSlot*STEP;
+          uX[uid]=centerX-(leftSlot-0.5)*STEP;
+          leftSlot++;
+        }
+      });
+      return;
+    }
+
+    if(parentU.length===1){
+      // centerX = centre alloué = centre de l'unique union avec enfants
+      // placeUnion fixe mX[mid] à centerX ± STEP/2
+      placeUnion(parentU[0].id, centerX);
+      if(mX[mid]==null) mX[mid]=centerX; // sécurité
+    } else {
+      // Remariages : étaler les unions autour du pivot
+      const totalW=parentU.reduce((s,u)=>s+unionWidth(u.id),0)
+                   +Math.max(0,parentU.length-1)*HGAP;
+      let cx=centerX-totalW/2;
+      parentU.forEach(u=>{
+        if(uX[u.id]==null){
+          const uw=unionWidth(u.id); placeUnion(u.id, cx+uw/2); cx+=uw+HGAP;
+        }
+      });
+      // Pivot au barycentre de ses unions
+      const uxVals=parentU.map(u=>uX[u.id]).filter(v=>v!=null);
+      mX[mid]=uxVals.length>0?(Math.min(...uxVals)+Math.max(...uxVals))/2:centerX;
+    }
+    // Placer les conjoints des unions sans enfants (omis dans les branches avec enfants)
+    const myX=mX[mid]??centerX;
+    {
+      const row2=orderedRow(m.gen);
+      const midIdx2=row2.indexOf(mid);
+      // Initialiser ls/rs en sautant les slots occupés par les co-conjoints des unions avec enfants
+      let ls=1, rs=1;
+      m.unions.forEach(uid=>{
+        const u=unions[uid]; if(!u||u.children.length===0) return;
+        const partner=u.spouses.find(s=>s!==mid);
+        if(partner==null||mX[partner]==null) return;
+        const diff=mX[partner]-myX;
+        if(diff>0)  rs=Math.max(rs, Math.ceil(diff/STEP+1));
+        else if(diff<0) ls=Math.max(ls, Math.ceil(-diff/STEP+1));
+      });
+      m.unions.forEach(uid=>{
+        const u=unions[uid]; if(!u||u.children.length>0||uX[uid]!=null) return;
+        const partner=u.spouses.find(s=>s!==mid);
+        if(!partner||mX[partner]!=null) return;
+        const pIdx=row2.indexOf(partner);
+        const pRight=pIdx<0||pIdx>midIdx2;
+        if(pRight){
+          mX[partner]=myX+rs*STEP; uX[uid]=myX+(rs-0.5)*STEP; rs++;
+        } else {
+          mX[partner]=myX-ls*STEP; uX[uid]=myX-(ls-0.5)*STEP; ls++;
+        }
+      });
+    }
+  }
+
+  // Racines : membres de gen 0 non enfants d'une union
+  // Pour chaque union racine, ne garder que le premier conjoint (l'autre sera placé par placeUnion)
+  const allChildren=new Set(Object.values(unions).flatMap(u=>u.children));
+  const secondarySpouses=new Set();
+  Object.values(unions).forEach(u=>{
+    const rootSps=u.spouses.filter(s=>!allChildren.has(s)&&(byGen[0]||[]).includes(s));
+    if(rootSps.length>=2){
+      const row=orderedRow(0);
+      const sorted=[...rootSps].sort((a,b)=>row.indexOf(a)-row.indexOf(b));
+      sorted.slice(1).forEach(s=>secondarySpouses.add(s));
+    }
+  });
+  const roots=orderedRow(0).filter(id=>!allChildren.has(id)&&!secondarySpouses.has(id));
+
+  const totalRootW=roots.reduce((s,id)=>s+memberWidth(id),0)+Math.max(0,roots.length-1)*HGAP;
+  let rx=-totalRootW/2;
+  roots.forEach(id=>{
+    const w=memberWidth(id);
+    placeMember(id, rx+w/2);
+    rx+=w+HGAP;
+  });
+
+  // Fallback : placer les sous-arbres orphelins (non atteints depuis la racine)
+  // Traitement génération par génération (top-down) : placeMember() est récursif,
+  // donc placer un orphelin racine place automatiquement tous ses descendants.
+  for(let g=0;g<=maxGen;g++){
+    const row=orderedRow(g);
+    // "Racine orpheline" = non placé, et toutes ses unions parentes ont leurs conjoints non placés
+    const orphanRoots=row.filter(id=>{
+      if(mX[id]!=null) return false;
+      const parentUs=Object.values(unions).filter(u=>u.children.includes(id));
+      if(!parentUs.length) return true; // aucune union parente → racine orpheline
+      return parentUs.every(u=>u.spouses.every(s=>mX[s]==null));
+    });
+    if(!orphanRoots.length) continue;
+    // Les placer à droite de tout ce qui est déjà positionné dans cette génération
+    const placedXs=row.filter(id=>mX[id]!=null).map(id=>mX[id]);
+    let curX=placedXs.length>0 ? Math.max(...placedXs)+STEP : 0;
+    orphanRoots.forEach(id=>{
+      const w=memberWidth(id);
+      placeMember(id, curX+w/2);
+      curX+=w+HGAP;
+    });
+  }
+  // Sécurité finale : tout membre encore non placé (cas pathologique)
+  mIds.forEach(id=>{ if(mX[id]==null) mX[id]=0; });
+
+  /* ─── Étape 3 : résolution des chevauchements par génération ───
+     On décale des sous-arbres entiers pour préserver les invariants. */
+
+  function shiftSubtree(mid, delta, visited=new Set()){
+    if(!delta||visited.has(mid)) return;
+    visited.add(mid);
+    if(mX[mid]!=null) mX[mid]+=delta;
+    members[mid]?.unions.forEach(uid=>{
+      const u=unions[uid]; if(!u) return;
+      if(uX[uid]!=null) uX[uid]+=delta;
+      u.spouses.forEach(s=>{ if(!visited.has(s)){ visited.add(s); if(mX[s]!=null) mX[s]+=delta; }});
+      u.children.forEach(c=>shiftSubtree(c, delta, visited));
+    });
+  }
+
+  for(let g=0;g<=maxGen;g++){
+    const sorted=[...orderedRow(g)].sort((a,b)=>(mX[a]||0)-(mX[b]||0));
+    for(let i=1;i<sorted.length;i++){
+      const prev=sorted[i-1], cur=sorted[i];
+      const need=(mX[prev]||0)+STEP;
+      if((mX[cur]||0)<need) shiftSubtree(cur, need-(mX[cur]||0));
+    }
+  }
+
+  /* ─── Étape 4 : recalculer uX = milieu exact des enfants (R1) ───
+     Si l'union a des enfants → uX = mean(mX[enfants]) après résolution des collisions.
+     Si l'union est sans enfants → uX = mean(mX[conjoints]) (pas d'enfants à centrer). */
+  Object.values(unions).forEach(u=>{
+    if(u.children.length){
+      const xs=u.children.map(c=>mX[c]).filter(v=>v!=null);
+      if(xs.length) uX[u.id]=xs.reduce((a,b)=>a+b,0)/xs.length;
+    } else {
+      const xs=u.spouses.map(s=>mX[s]).filter(v=>v!=null);
+      if(xs.length) uX[u.id]=xs.reduce((a,b)=>a+b,0)/xs.length;
+    }
+  });
+
+  /* ─── Étape 4b : replacer les conjoints à uX ± STEP/2 (R2 strict) ───
+     Après le recalage de uX sur les enfants, les conjoints peuvent ne plus être
+     symétriques autour du nœud union. On les force à uX ± STEP/2.
+     Exception : les membres "pivot" (remariages multiples avec enfants) ont une
+     position déterminée par plusieurs unions — on ne les déplace pas. */
+  // Pivot = membre avec 2+ unions (avec ou sans enfants) : sa position est fixée par placeMember
+  const pivotMembers=new Set(
+    Object.values(members).filter(m=>
+      m.unions.filter(uid=>unions[uid]).length>=2
+    ).map(m=>m.id)
+  );
+  Object.values(unions).forEach(u=>{
+    if(u.spouses.length<2) return;
+    const ux=uX[u.id]; if(ux==null) return;
+    const [a,b]=u.spouses;
+    // Si l'un des conjoints est un pivot, on ne déplace aucun des deux (positions déjà correctes)
+    if(pivotMembers.has(a)||pivotMembers.has(b)) return;
+    const g=members[a]?.gen??members[b]?.gen??0;
+    const row=orderedRow(g);
+    const aIdx=row.indexOf(a), bIdx=row.indexOf(b);
+    const leftId=aIdx<=bIdx?a:b, rightId=aIdx<=bIdx?b:a;
+    mX[leftId] =ux-STEP/2;
+    mX[rightId]=ux+STEP/2;
+  });
+
+  /* ─── Recentrer autour de 0 ─── */
+  const allXv=Object.values(mX).filter(v=>v!=null);
+  if(allXv.length){
+    const cx2=(Math.min(...allXv)+Math.max(...allXv))/2;
+    Object.keys(mX).forEach(id=>{ mX[id]-=cx2; });
+    Object.keys(uX).forEach(id=>{ uX[id]-=cx2; });
+  }
+
+  /* ─── Étape 5 : positions finales ─── */
+  const mPos={};
+  mIds.forEach(id=>{ mPos[id]={ x:mX[id]||0, y:members[id].gen*(CH+VGAP)+CH/2 }; });
+
+  const uPos={};
+  Object.values(unions).forEach(u=>{
+    const sps=u.spouses.map(s=>mPos[s]).filter(Boolean);
+    if(!sps.length) return;
+    const spY=sps[0].y;
+    const ux=(uX[u.id]!=null)?uX[u.id]:sps.reduce((a,p)=>a+p.x,0)/sps.length;
+    const childYs=u.children.map(c=>mPos[c]?.y).filter(v=>v!=null);
+    const childY=childYs.length>0?Math.min(...childYs):spY+CH+VGAP;
+    uPos[u.id]={ x:ux, y:spY+CH/2+(childY-CH/2-spY-CH/2)/2 };
+  });
+
+  const nodes=[];
+  Object.entries(mPos).forEach(([id,p])=>nodes.push({type:'member',id,...p}));
+  Object.entries(uPos).forEach(([id,p])=>nodes.push({type:'union',id,...p}));
+
+  const links=[];
+  Object.values(unions).forEach(u=>{
+    const up=uPos[u.id]; if(!up) return;
+    u.spouses.forEach(sid=>{ const sp=mPos[sid]; if(sp) links.push({type:'spouse',x1:sp.x,y1:sp.y+CH/2,x2:up.x,y2:up.y}); });
+    u.children.forEach(cid=>{ const cp=mPos[cid]; if(cp) links.push({type:'child',x1:up.x,y1:up.y,x2:cp.x,y2:cp.y-CH/2}); });
+  });
+
+  return { nodes, links, maxGen };
+}
+
+/* ═══════════════════════════
+   RENDER
+═══════════════════════════ */
+const svgEl  = document.getElementById('tree');
+const defsEl = mkEl('defs',{},svgEl);
+const gEl    = mkEl('g',{},svgEl);
+let transform = {x:0,y:0,k:1};
+
+function applyT(){ gEl.setAttribute('transform',`translate(${transform.x},${transform.y}) scale(${transform.k})`); }
+
+function mkEl(tag,attrs,parent){
+  const el=document.createElementNS(NS,tag);
+  if(attrs) Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));
+  if(parent) parent.appendChild(el); return el;
+}
+function mkT(txt,attrs,parent){ const el=mkEl('text',attrs,parent); el.textContent=txt; return el; }
+
+function drawSil(parent,cx,cy,sz,cls){
+  const s=sz/56;
+  const gr=mkEl('g',{transform:`translate(${cx},${cy}) scale(${s})`,class:'sil'+(cls?' '+cls:'')},parent);
+  mkEl('circle',{cx:'0',cy:'-14',r:'10'},gr);
+  mkEl('path',{d:'M-14,10 Q-14,-2 0,-2 Q14,-2 14,10 Q14,22 0,22 Q-14,22 -14,10Z'},gr);
+}
+
+let drag = null; // état du drag en cours (card | pan | union)
+
+function render(){
+  gEl.innerHTML=''; defsEl.innerHTML='';
+  const mIds=Object.keys(state.members);
+  document.getElementById('empty-state').classList.toggle('visible',mIds.length===0);
+  if(!mIds.length) return;
+
+  const {nodes,links,maxGen}=layout();
+
+  // Bandes génération
+  for(let gn=0;gn<=maxGen;gn++){
+    const y=gn*(CH+VGAP);
+    mkEl('rect',{x:'-4000',y:`${y-10}`,width:'8000',height:`${CH+20}`,class:gn%2===0?'gen-band-even':'gen-band-odd'},gEl);
+    const lbl=GEN_LABELS[Math.max(0,GEN_LABELS.length-1-(maxGen-gn))]||`Gén. ${gn+1}`;
+    mkT(lbl,{x:'-14',y:`${y+CH/2+4}`,'text-anchor':'end',class:'gen-lbl'},gEl);
+  }
+
+  // Liens
+  links.forEach(l=>{
+    if(l.type==='spouse'){
+      mkEl('line',{x1:l.x1,y1:l.y1,x2:l.x2,y2:l.y2,class:'link-spouse'},gEl);
+    } else {
+      mkEl('path',{d:`M${l.x1},${l.y1} C${l.x1},${(l.y1+l.y2)/2} ${l.x2},${(l.y1+l.y2)/2} ${l.x2},${l.y2}`,class:'link-child'},gEl);
+    }
+  });
+
+  // Nœuds
+  nodes.forEach(n=>{
+    if(n.type==='union'){
+      const selU = selectedUnionId===n.id;
+      const gr=mkEl('g',{class:'union-node-grp',transform:`translate(${n.x},${n.y})`,
+        'data-union-id':n.id,style:'cursor:pointer'},gEl);
+      mkEl('rect',{x:'-18',y:'-18',width:'36',height:'36',rx:'8',
+        class:'union-ring'+(selU?' sel-union':'')},gr);
+      mkEl('rect',{x:'-2',y:'-10',width:'4',height:'20',rx:'2',
+        fill: selU?'#7c5c2e':'#c9973a'},gr);
+      mkEl('rect',{x:'-10',y:'-2',width:'20',height:'4',rx:'2',
+        fill: selU?'#7c5c2e':'#c9973a'},gr);
+      gr.addEventListener('mousedown', e=>{
+        if(e.button!==0) return;
+        e.stopPropagation();
+        drag={
+          kind:'union',
+          unionId:n.id,
+          startMouseX:e.clientX, startMouseY:e.clientY,
+          moved:false,
+        };
+      });
+      return;
+    }
+    const m=state.members[n.id]; if(!m) return;
+    const sel = selectedId===n.id;
+    const hw=CW/2, hh=CH/2;
+
+    const gr=mkEl('g',{class:'member-node',transform:`translate(${n.x},${n.y})`,'data-id':n.id},gEl);
+
+    const cardCls='card-bg'+(sel?' selected':'');
+    mkEl('rect',{x:`${-hw}`,y:`${-hh}`,width:`${CW}`,height:`${CH}`,rx:'9',class:cardCls},gr);
+
+    const ph=CH-24;
+    if(m.thumb){
+      const pid='p_'+n.id;
+      const pat=mkEl('pattern',{id:pid,patternUnits:'objectBoundingBox',x:'0',y:'0',width:'1',height:'1'},defsEl);
+      mkEl('image',{href:m.thumb,x:'0',y:'0',width:'1',height:'1',preserveAspectRatio:'xMidYMid slice'},pat);
+      mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6',fill:`url(#${pid})`},gr);
+    } else {
+      mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6',
+        fill:sel?'#b8d8ef':'#d6e8f5'},gr);
+      drawSil(gr,0,-hh+4+ph/2-4,40,sel?'sel':'');
+    }
+    mkT(m.name.length>11?m.name.slice(0,10)+'…':m.name,
+      {'text-anchor':'middle',y:`${hh-8}`,'font-size':'11','font-weight':'500',fill:'#2c2418'},gr);
+
+    gr.addEventListener('mousedown', onCardMousedown);
+  });
+}
+
+/* ═══════════════════════════
+   INTERACTIONS
+   Un seul objet `drag` gère l'état.
+═══════════════════════════ */
+/*
+  drag = {
+    kind          : 'card' | 'pan' | 'union'
+    memberId      : string (si kind==='card')
+    unionId       : string (si kind==='union')
+    startMouseX   : number
+    startMouseY   : number
+    panStartX     : number   (si kind==='pan')
+    panStartY     : number   (si kind==='pan')
+    moved         : boolean
+  }
+*/
+
+/* Mousedown sur une carte */
+function onCardMousedown(e){
+  if(e.button!==0) return;
+  e.stopPropagation();
+  const mid=e.currentTarget.getAttribute('data-id');
+  drag={ kind:'card', memberId:mid, startMouseX:e.clientX, startMouseY:e.clientY, moved:false };
+}
+
+/* Mousedown sur le fond SVG */
+svgEl.addEventListener('mousedown',e=>{
+  if(e.button!==0) return;
+  if(e.target.closest('[data-id]')) return;      // carte membre → géré par onCardMousedown
+  if(e.target.closest('[data-union-id]')) return; // nœud union → géré par son propre handler
+  drag={
+    kind:'pan',
+    startMouseX:e.clientX, startMouseY:e.clientY,
+    panStartX:e.clientX-transform.x,
+    panStartY:e.clientY-transform.y,
+    moved:false,
+  };
+  setCursor();
+});
+
+/* Mousemove global */
+window.addEventListener('mousemove',e=>{
+  if(!drag) return;
+  const dx=e.clientX-drag.startMouseX;
+  const dy=e.clientY-drag.startMouseY;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+
+  if(!drag.moved){
+    if(dist<CLICK_THRESHOLD) return;
+    drag.moved=true;
+  }
+
+  if(drag.kind==='pan'){
+    /* ── Pan du canvas ── */
+    transform.x=e.clientX-drag.panStartX;
+    transform.y=e.clientY-drag.panStartY;
+    applyT();
+    setCursor('panning');
+
+  } else if(drag.kind==='card'){
+    /* Une carte draggée pan le canvas */
+    if(!drag.panStartX){
+      drag.panStartX=drag.startMouseX-transform.x;
+      drag.panStartY=drag.startMouseY-transform.y;
+    }
+    transform.x=e.clientX-drag.panStartX;
+    transform.y=e.clientY-drag.panStartY;
+    applyT();
+    setCursor('panning');
+  }
+});
+
+/* Mouseup global */
+window.addEventListener('mouseup',e=>{
+  if(!drag) return;
+  const wasMoved=drag.moved;
+
+  if(!wasMoved){
+    /* ── Simple clic ── */
+    if(drag.kind==='card'){
+      selectedId=drag.memberId;
+      selectedUnionId=null;
+      render(); renderPanel();
+      if(isMobile()) openMobilePanel();
+    } else if(drag.kind==='union'){
+      selectedUnionId=drag.unionId;
+      selectedId=null;
+      render(); renderUnionPanel(drag.unionId);
+      if(isMobile()) openMobilePanel();
+    } else {
+      /* clic sur le fond → désélection */
+      selectedId=null; selectedUnionId=null; render(); renderPanel();
+      if(isMobile()) closeMobilePanel();
+    }
+  }
+
+  drag=null;
+  setCursor();
+  render(); // rafraîchit les styles de carte (fin drag)
+});
+
+/* Clic sur fond SVG (sans drag) */
+svgEl.addEventListener('click',e=>{
+  if(drag) return; // géré par mouseup
+  if(e.target===svgEl||e.target===gEl){ selectedId=null; selectedUnionId=null; render(); renderPanel(); }
+});
+
+/* Wheel → zoom (toujours actif) */
+svgEl.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const d=e.deltaY>0?0.9:1.1;
+  const r=svgEl.getBoundingClientRect();
+  const cx=e.clientX-r.left, cy=e.clientY-r.top;
+  transform.x=cx-(cx-transform.x)*d;
+  transform.y=cy-(cy-transform.y)*d;
+  transform.k=Math.max(0.15,Math.min(4,transform.k*d));
+  applyT();
+},{passive:false});
+
+/* ═══════════════════════════
+   TOUCH (mobile pan / pinch)
+═══════════════════════════ */
+let ts=null;
+
+svgEl.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(e.touches.length===1){
+    const t=e.touches[0];
+    const el=document.elementFromPoint(t.clientX,t.clientY);
+    const cardEl=el&&el.closest('[data-id]');
+    const unionEl=el&&el.closest('[data-union-id]');
+    ts={
+      kind:  cardEl?'card': unionEl?'union':'pan',
+      memberId: cardEl&&cardEl.getAttribute('data-id'),
+      unionId:  unionEl&&unionEl.getAttribute('data-union-id'),
+      x0:t.clientX, y0:t.clientY,
+      panX0:transform.x, panY0:transform.y,
+      moved:false,
+    };
+  } else if(e.touches.length===2){
+    const t1=e.touches[0],t2=e.touches[1];
+    ts={
+      kind:'pinch',
+      dist0:Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY),
+      k0:transform.k, tx0:transform.x, ty0:transform.y,
+      midX:(t1.clientX+t2.clientX)/2,
+      midY:(t1.clientY+t2.clientY)/2,
+    };
+  }
+},{passive:false});
+
+svgEl.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(!ts) return;
+  if(e.touches.length===1 && ts.kind!=='pinch'){
+    const t=e.touches[0];
+    const dx=t.clientX-ts.x0, dy=t.clientY-ts.y0;
+    if(!ts.moved && Math.hypot(dx,dy)>6) ts.moved=true;
+    if(ts.moved){
+      transform.x=ts.panX0+dx;
+      transform.y=ts.panY0+dy;
+      applyT();
+    }
+  } else if(e.touches.length===2 && ts.kind==='pinch'){
+    const t1=e.touches[0],t2=e.touches[1];
+    const dist=Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY);
+    const newK=Math.max(0.15,Math.min(4,ts.k0*(dist/ts.dist0)));
+    const r=svgEl.getBoundingClientRect();
+    const cx=ts.midX-r.left, cy=ts.midY-r.top;
+    const ratio=newK/ts.k0;
+    transform.k=newK;
+    transform.x=cx-(cx-ts.tx0)*ratio;
+    transform.y=cy-(cy-ts.ty0)*ratio;
+    applyT();
+  }
+},{passive:false});
+
+svgEl.addEventListener('touchend',e=>{
+  e.preventDefault();
+  if(!ts) return;
+  if(!ts.moved && ts.kind!=='pinch'){
+    if(ts.kind==='card'){
+      selectedId=ts.memberId; selectedUnionId=null;
+      render(); renderPanel();
+      if(isMobile()) openMobilePanel();
+    } else if(ts.kind==='union'){
+      selectedUnionId=ts.unionId; selectedId=null;
+      render(); renderUnionPanel(ts.unionId);
+      if(isMobile()) openMobilePanel();
+    } else {
+      selectedId=null; selectedUnionId=null;
+      render(); renderPanel();
+      if(isMobile()) closeMobilePanel();
+    }
+  }
+  if(e.touches.length===0) ts=null;
+},{passive:false});
+
+
+/* ═══════════════════════════
+   PANEL MEMBRE
+═══════════════════════════ */
+function renderPanel(){
+  const panelName=document.getElementById('panel-name');
+  const panelSub=document.getElementById('panel-sub');
+  const panelBody=document.getElementById('panel-body');
+
+  if(!selectedId||!state.members[selectedId]){
+    panelName.textContent='Arbre généalogique';
+    panelSub.textContent='Sélectionnez un membre ou une union';
+    panelBody.innerHTML=`<div class="panel-empty"><div class="panel-empty-icon">👆</div>
+      Cliquez sur un membre<br>pour l'éditer, ou sur une<br>💍 union pour gérer les enfants.</div>`;
+    return;
+  }
+
+  const m=state.members[selectedId];
+  panelName.textContent=m.name;
+  panelSub.textContent=`Membre · Génération ${m.gen+1}`;
+
+  const avSvg=`<svg viewBox="0 0 56 56" fill="#8fb8d4"><circle cx="28" cy="18" r="12"/><path d="M8,48 Q8,32 28,32 Q48,32 48,48Z"/></svg>`;
+  const avImg=m.thumb?`<img src="${m.thumb}" alt="${m.name}"/>`:``;
+
+  let h='';
+  if(isMobile()){
+    // ── Layout compact 2 colonnes ──
+    h+=`<div class="mob-top">`;
+    h+=`<div class="av">${m.thumb?avImg:avSvg}</div>`;
+    h+=`<div class="mob-top-info">`;
+    h+=`<input class="field-input" id="inp-name" value="${m.name}" placeholder="Prénom..." style="width:100%"/>`;
+    h+=`<div class="av-gen">Génération ${m.gen+1}</div>`;
+    h+=`</div></div>`;
+    h+=`<div class="mob-grid">`;
+    h+=`<label class="mob-btn" for="inp-photo">📷 Photo</label>`;
+    h+=`<input type="file" id="inp-photo" accept="image/*" style="display:none"/>`;
+    h+=`<button class="mob-btn accent" id="btn-add-spouse">💍 Conjoint</button>`;
+    h+=`<button class="mob-btn danger span2" id="btn-delete">🗑 Supprimer</button>`;
+    h+=`</div>`;
+  } else {
+    // ── Layout desktop ──
+    h+=`<div class="member-preview"><div class="av">${m.thumb?avImg:avSvg}</div>`;
+    h+=`<div><div class="av-name">${m.name}</div><div class="av-gen">Génération ${m.gen+1}</div></div></div>`;
+    h+=`<div class="field-group"><label class="field-label" for="inp-name">Prénom</label>
+      <input class="field-input" id="inp-name" value="${m.name}" placeholder="Prénom..."/></div>`;
+    h+=`<div class="field-group"><label class="field-label">Photo</label>
+      <label class="upload-label" for="inp-photo">📷 Choisir une photo</label>
+      <input type="file" id="inp-photo" accept="image/*" style="display:none"/></div>`;
+    h+=`<div class="divider"></div><div class="section-title">Actions</div>`;
+    h+=`<button class="action-btn accent" id="btn-add-spouse"><span class="btn-ico">💍</span> Ajouter un conjoint</button>`;
+    if(m.unions.length>=2){
+      h+=`<div class="divider"></div><div class="section-title">Ordre des unions</div>`;
+      const last=m.unions.length-1;
+      m.unions.forEach((uid,i)=>{
+        const u=state.unions[uid]; if(!u) return;
+        const partners=u.spouses.filter(s=>s!==selectedId).map(s=>state.members[s]?.name||'?');
+        const label=partners.length ? partners.join(' & ') : 'union sans conjoint';
+        h+=`<div class="order-row">
+          <button class="order-btn" data-reorder-union="${uid}" data-dir="left"${i===0?' disabled':''}>&#8592;</button>
+          <div class="person-chip"><div class="chip-dot"></div><span>union avec : ${label}</span></div>
+          <button class="order-btn" data-reorder-union="${uid}" data-dir="right"${i===last?' disabled':''}>&#8594;</button>
+        </div>`;
+      });
+    }
+    h+=`<div class="divider"></div>`;
+    h+=`<button class="action-btn danger" id="btn-delete"><span class="btn-ico">🗑</span> Supprimer ce membre</button>`;
+  }
+  panelBody.innerHTML=h;
+
+  const inpName=document.getElementById('inp-name');
+  const _mid=selectedId; // capture immédiate — évite le problème de désélection avant le debounce
+  function _flushRename(){
+    clearTimeout(inpName._t); inpName._t=null;
+    const v=inpName.value||'?';
+    if(state.members[_mid]) renameMember(_mid,v);
+  }
+  inpName.addEventListener('input',e=>{
+    const v=e.target.value||'?';
+    if(state.members[_mid]) state.members[_mid].name=v;
+    panelName.textContent=v; render();
+    clearTimeout(inpName._t);
+    inpName._t=setTimeout(_flushRename,600);
+  });
+  inpName.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); _flushRename(); inpName.blur(); }
+  });
+  inpName.addEventListener('blur',()=>{ if(inpName._t) _flushRename(); });
+  document.getElementById('inp-photo').addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=ev=>{
+      const originalB64=ev.target.result;
+      pixelate(originalB64, async thumbB64=>{
+        // Affichage local immédiat
+        state.members[selectedId].thumb=thumbB64;
+        render(); renderPanel();
+        // Upload vers Supabase Storage
+        try {
+          toast('Upload en cours…');
+          await uploadPhoto(selectedId, originalB64, thumbB64, f.type);
+          toast('Photo sauvegardée');
+          render(); renderPanel();
+        } catch(err){ toast('Erreur upload : '+err.message); }
+      });
+    };
+    r.readAsDataURL(f);
+  });
+  document.getElementById('btn-add-spouse').addEventListener('click',()=>{
+    openModal('Nouveau conjoint', async name=>{
+      try {
+        await addSpouse(selectedId,name);
+        render(); renderPanel(); toast('Conjoint ajouté');
+      } catch(e){ toast('Erreur : '+e.message); }
+    });
+  });
+  document.getElementById('btn-delete').addEventListener('click',()=>{
+    const _mid=selectedId;
+    confirmDeleteMember(_mid, async ()=>{
+      try {
+        await deleteMember(_mid);
+        selectedId=null; render(); renderPanel(); toast('Membre supprimé');
+      } catch(e){ toast('Erreur : '+e.message); }
+    });
+  });
+  panelBody.querySelectorAll('[data-reorder-union]').forEach(btn=>btn.addEventListener('click',async ()=>{
+    if(btn.disabled) return;
+    const uid=btn.dataset.reorderUnion;
+    const dir=btn.dataset.dir;
+    const _mid=selectedId;
+    try {
+      await reorderUnion(_mid, uid, dir);
+      render(); renderPanel();
+    } catch(e){ toast('Erreur : '+e.message); }
+  }));
+}
+
+/* ═══════════════════════════
+   PANEL UNION
+═══════════════════════════ */
+function renderUnionPanel(unionId){
+  const panelName=document.getElementById('panel-name');
+  const panelSub=document.getElementById('panel-sub');
+  const panelBody=document.getElementById('panel-body');
+
+  const u=state.unions[unionId];
+  if(!u){ renderPanel(); return; }
+
+  const spouseNames=u.spouses.map(sid=>state.members[sid]?.name||'?').join(' & ');
+  panelName.textContent='Union';
+  panelSub.textContent=spouseNames;
+
+  const mob=isMobile();
+  let h='';
+
+  function orderRow(ids, table){
+    const last=ids.length-1;
+    return ids.map((id,i)=>{
+      const m=state.members[id]; if(!m) return '';
+      const isSpouse=table==='spouses';
+      const dot=`<div class="chip-dot${isSpouse?'':' child'}"></div>`;
+      const chip=`<div class="person-chip" data-select-member="${id}">${dot}<span>${m.name}</span>${!isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">Gén. ${m.gen+1}</span>`:''}${isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">Gén. ${m.gen+1}</span>`:''}</div>`;
+      return `<div class="order-row">
+        <button class="order-btn" data-reorder="${table}" data-member="${id}" data-dir="left"${i===0?' disabled':''}>&#8592;</button>
+        ${chip}
+        <button class="order-btn" data-reorder="${table}" data-member="${id}" data-dir="right"${i===last?' disabled':''}>&#8594;</button>
+      </div>`;
+    }).join('');
+  }
+
+  if(mob){
+    h+=`<button class="mob-btn accent mob-add-child" id="btn-add-child-union">👶 Ajouter un enfant</button>`;
+    h+=`<div class="mob-union-grid">`;
+    h+=`<div class="mob-union-col">`;
+    h+=`<div class="mob-section">Parents</div><div class="mob-chips">`;
+    h+=orderRow(u.spouses,'spouses');
+    h+=`</div></div>`;
+    h+=`<div class="mob-union-col">`;
+    h+=`<div class="mob-section">Enfants (${u.children.length})</div><div class="mob-chips">`;
+    if(u.children.length===0)
+      h+=`<div style="font-size:11px;color:var(--text3);padding:2px 6px">Aucun enfant.</div>`;
+    h+=orderRow(u.children,'children');
+    h+=`</div></div>`;
+    h+=`</div>`;
+  } else {
+    h+=`<div class="section-title">Conjoints</div>`;
+    h+=orderRow(u.spouses,'spouses');
+    h+=`<div class="divider"></div><div class="section-title">Enfants (${u.children.length})</div>`;
+    if(u.children.length===0)
+      h+=`<div style="font-size:12px;color:var(--text3);padding:4px 0">Aucun enfant pour l'instant.</div>`;
+    h+=orderRow(u.children,'children');
+    h+=`<button class="action-btn accent" id="btn-add-child-union">
+      <span class="btn-ico">👶</span> Ajouter un enfant</button>`;
+  }
+
+  panelBody.innerHTML=h;
+
+  document.getElementById('btn-add-child-union').addEventListener('click',()=>{
+    openModal('Nouvel enfant', async name=>{
+      try {
+        await addChild(unionId,name);
+        render(); renderUnionPanel(unionId); toast('Enfant ajouté');
+      } catch(e){ toast('Erreur : '+e.message); }
+    });
+  });
+  panelBody.querySelectorAll('[data-select-member]').forEach(el=>el.addEventListener('click',()=>{
+    selectedId=el.dataset.selectMember;
+    selectedUnionId=null;
+    render(); renderPanel();
+  }));
+  panelBody.querySelectorAll('[data-reorder]').forEach(btn=>btn.addEventListener('click',async ()=>{
+    if(btn.disabled) return;
+    const table=btn.dataset.reorder;
+    const memberId=btn.dataset.member;
+    const direction=btn.dataset.dir;
+    try {
+      await reorderMember(unionId, table, memberId, direction);
+      render(); renderUnionPanel(unionId);
+    } catch(e){ toast('Erreur : '+e.message); }
+  }));
+}
+
+/* ═══════════════════════════
+   RÉORDONNANCEMENT
+═══════════════════════════ */
+async function reorderMember(unionId, table, memberId, direction){
+  await api('PATCH','unions',{ unionId, table, memberId, direction });
+  const u=state.unions[unionId]; if(!u) return;
+  const arr=table==='children' ? u.children : u.spouses;
+  const idx=arr.indexOf(memberId);
+  const swapIdx=direction==='left' ? idx-1 : idx+1;
+  if(idx<0||swapIdx<0||swapIdx>=arr.length) return;
+  [arr[idx],arr[swapIdx]]=[arr[swapIdx],arr[idx]];
+}
+
+async function reorderUnion(memberId, unionId, direction){
+  await api('PATCH','unions',{ table:'unions', memberId, unionId, direction });
+  const m=state.members[memberId]; if(!m) return;
+  const idx=m.unions.indexOf(unionId);
+  const swapIdx=direction==='left' ? idx-1 : idx+1;
+  if(idx<0||swapIdx<0||swapIdx>=m.unions.length) return;
+  [m.unions[idx],m.unions[swapIdx]]=[m.unions[swapIdx],m.unions[idx]];
+}
+
+/* ═══════════════════════════
+   ZOOM & CENTER
+═══════════════════════════ */
+document.getElementById('zoom-in').addEventListener('click',()=>{ transform.k=Math.min(4,transform.k*1.2); applyT(); });
+document.getElementById('zoom-out').addEventListener('click',()=>{ transform.k=Math.max(0.15,transform.k/1.2); applyT(); });
+document.getElementById('zoom-reset').addEventListener('click',centerView);
+
+function centerView(){
+  const ca=document.getElementById('canvas-wrap');
+  const mIds=Object.keys(state.members);
+  if(!mIds.length){ transform={x:ca.offsetWidth/2,y:ca.offsetHeight/2,k:1}; applyT(); return; }
+  const {nodes}=layout(); if(!nodes.length) return;
+  const xs=nodes.map(n=>n.x), ys=nodes.map(n=>n.y);
+  const minX=Math.min(...xs)-CW/2, maxX=Math.max(...xs)+CW/2;
+  const minY=Math.min(...ys)-CH/2, maxY=Math.max(...ys)+CH/2;
+  const tw=maxX-minX, th=maxY-minY;
+  const k=Math.min((ca.offsetWidth-80)/tw,(ca.offsetHeight-60)/th,1.5);
+  transform.k=k;
+  transform.x=ca.offsetWidth/2-(minX+tw/2)*k;
+  transform.y=ca.offsetHeight/2-(minY+th/2)*k+20;
+  applyT();
+}
+
+/* ═══════════════════════════
+   MODAL
+═══════════════════════════ */
+let _cb=null;
+function openModal(title,cb){
+  _cb=cb;
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-input').value='';
+  document.getElementById('modal').classList.add('open');
+  setTimeout(()=>document.getElementById('modal-input').focus(),60);
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); _cb=null; }
+document.getElementById('modal-cancel').addEventListener('click',closeModal);
+document.getElementById('modal-confirm').addEventListener('click',()=>{
+  const v=document.getElementById('modal-input').value.trim();
+  if(_cb) _cb(v||'Nouveau'); closeModal();
+});
+document.getElementById('modal-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('modal-confirm').click();
+  if(e.key==='Escape') closeModal();
+});
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target===document.getElementById('modal')) closeModal();
+});
+
+/* ═══════════════════════════
+   TOAST
+═══════════════════════════ */
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ═══════════════════════════
+   EXPORT & RESET
+═══════════════════════════ */
+document.getElementById('btn-export').addEventListener('click',()=>{
+  const {nodes}=layout(); if(!nodes.length){ toast('Arbre vide'); return; }
+  const clone=svgEl.cloneNode(true);
+  const xs=nodes.map(n=>n.x), ys=nodes.map(n=>n.y);
+  const pad=60;
+  const minX=Math.min(...xs)-CW/2-pad, maxX=Math.max(...xs)+CW/2+pad;
+  const minY=Math.min(...ys)-CH/2-pad, maxY=Math.max(...ys)+CH/2+pad;
+  clone.setAttribute('viewBox',`${minX} ${minY} ${maxX-minX} ${maxY-minY}`);
+  clone.setAttribute('width',`${maxX-minX}`); clone.setAttribute('height',`${maxY-minY}`);
+  const g=clone.querySelector('g'); if(g) g.removeAttribute('transform');
+  const blob=new Blob([clone.outerHTML],{type:'image/svg+xml'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='arbre-genealogique.svg'; a.click(); toast('SVG exporté');
+});
+
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  toast('Pour réinitialiser, utilisez directement Supabase Dashboard.');
+});
+
+document.getElementById('btn-start').addEventListener('click',()=>{
+  openModal('Membre racine', async name=>{
+    try {
+      const id=await createRoot(name); selectedId=id;
+      render(); renderPanel(); setTimeout(centerView,50); toast('Membre racine créé');
+    } catch(e){ toast('Erreur : '+e.message); }
+  });
+});
+
+
+/* ═══════════════════════════════════════════════════
+   SYNC — Realtime Supabase + polling fallback
+═══════════════════════════════════════════════════ */
+
+let realtimeChannel = null;
+let _pollTimer      = null;
+const POLL_INTERVAL = 30000; // 30 secondes
+
+/* ── Polling silencieux ──────────────────────────────────────
+   Recharge le state toutes les 30s et met à jour l'arbre
+   uniquement si des changements sont détectés.
+   Utilisé en fallback si Realtime n'est pas disponible.
+────────────────────────────────────────────────────────────── */
+async function pollOnce(){
+  try {
+    const data = await api('GET','members');
+    const newMembers = data.members||{};
+    const newUnions  = data.unions||{};
+    let changed = false;
+
+    // Détecter nouveaux membres ou modifications
+    Object.entries(newMembers).forEach(([id,m])=>{
+      const existing = state.members[id];
+      if(!existing){
+        state.members[id] = m; changed = true;
+      } else {
+        if(existing.name !== m.name){
+          existing.name = m.name; changed = true;
+        }
+        if(m.thumb_url && existing.thumb !== m.thumb_url){
+          existing.thumb = m.thumb_url; changed = true;
+        }
+        if(existing.unions.length !== m.unions.length){
+          existing.unions = m.unions; changed = true;
+        }
+      }
+    });
+
+    // Détecter membres supprimés (soft delete)
+    Object.keys(state.members).forEach(id=>{
+      if(!newMembers[id]){
+        delete state.members[id];
+        if(selectedId===id){ selectedId=null; }
+        changed = true;
+      }
+    });
+
+    // Détecter changements dans les unions
+    const oldUStr = JSON.stringify(state.unions);
+    const newUStr = JSON.stringify(newUnions);
+    if(oldUStr !== newUStr){
+      state.unions = newUnions; changed = true;
+    }
+
+    if(changed){
+      render();
+      if(selectedUnionId) renderUnionPanel(selectedUnionId);
+      else renderPanel();
+    }
+  } catch(e){
+    console.warn('Polling error:', e);
+  }
+}
+
+function startPolling(){
+  setSyncStatus('polling');
+  pollOnce(); // première passe immédiate
+  _pollTimer = setInterval(pollOnce, POLL_INTERVAL);
+}
+
+function stopPolling(){
+  clearInterval(_pollTimer);
+  _pollTimer = null;
+}
+
+/* ── Statut sync ─────────────────────────────────────────── */
+function setSyncStatus(status){
+  const dot   = document.getElementById('sync-dot');
+  const label = document.getElementById('sync-label');
+  if(!dot||!label) return;
+  const cfg = {
+    connecting: { color:'#c9973a', text:'Connexion…'      },
+    live:       { color:'#2e7c5c', text:'Sync en direct'  },
+    polling:    { color:'#3d6b8e', text:'Sync 30s'        },
+    error:      { color:'#8e3d3d', text:'Hors ligne'       },
+    off:        { color:'#9c8e7a', text:'—'               },
+  };
+  const s = cfg[status]||cfg.off;
+  dot.style.background = s.color;
+  label.textContent    = s.text;
+}
+
+/* ── Debounce reload (utilisé par Realtime) ──────────────── */
+// ID local pour ignorer les événements qu'on a nous-mêmes générés
+const localMutations = new Set();
+function markLocal(id){ localMutations.add(id); setTimeout(()=>localMutations.delete(id), 2000); }
+
+async function reloadUnions(){
+  try {
+    const data = await api('GET','members');
+    Object.entries(data.members||{}).forEach(([id,m])=>{
+      if(!state.members[id]) state.members[id]=m;
+      else state.members[id].unions = m.unions;
+    });
+    state.unions = data.unions||{};
+  } catch(e){ console.warn('reloadUnions error',e); }
+}
+
+let _reloadTimer=null;
+function debouncedReload(){
+  clearTimeout(_reloadTimer);
+  _reloadTimer=setTimeout(async ()=>{
+    await reloadUnions();
+    render();
+    if(selectedUnionId) renderUnionPanel(selectedUnionId);
+    else renderPanel();
+  }, 400);
+}
+
+/* ── initRealtime : tente Realtime, bascule sur polling ─── */
+function initRealtime(){
+  const hasSDK    = typeof window.supabase !== 'undefined';
+  const hasConfig = window.SUPABASE_URL && window.SUPABASE_ANON_KEY;
+
+  if(!hasSDK || !hasConfig){
+    // Pas de config Realtime → polling directement
+    console.info('Realtime non disponible → polling toutes les 30s');
+    startPolling();
+    return;
+  }
+
+  setSyncStatus('connecting');
+  const client = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+
+  realtimeChannel = client
+    .channel('family-tree-sync')
+
+    .on('postgres_changes',
+      { event:'INSERT', schema:'public', table:'members' },
+      ({ new:row }) => {
+        if(localMutations.has(row.id)||state.members[row.id]) return;
+        state.members[row.id]={
+          id:row.id, name:row.name, gen:row.gen,
+          offsetX:row.offset_x||0,
+          photo:null, thumb:row.thumb_url||null,
+          photoUrl:row.photo_url||null, unions:[],
+        };
+        render(); toast(`👤 ${row.name} ajouté`);
+      }
+    )
+    .on('postgres_changes',
+      { event:'UPDATE', schema:'public', table:'members' },
+      ({ new:row }) => {
+        if(localMutations.has(row.id)) return;
+        if(row.deleted){
+          Object.keys(state.unions).forEach(uid=>{
+            const u=state.unions[uid];
+            u.spouses =u.spouses.filter(s=>s!==row.id);
+            u.children=u.children.filter(c=>c!==row.id);
+            if(u.spouses.length<=1) delete state.unions[uid];
+          });
+          delete state.members[row.id];
+          if(selectedId===row.id){ selectedId=null; renderPanel(); }
+          render(); toast(`🗑 ${row.name} supprimé`);
+          return;
+        }
+        if(!state.members[row.id]) return;
+        const m=state.members[row.id];
+        m.name=row.name;
+        if(row.thumb_url) m.thumb=row.thumb_url;
+        if(row.photo_url) m.photoUrl=row.photo_url;
+        render();
+        if(selectedId===row.id) renderPanel();
+      }
+    )
+    .on('postgres_changes',{ event:'INSERT', schema:'public', table:'unions' },
+      ()=>debouncedReload())
+    .on('postgres_changes',{ event:'INSERT', schema:'public', table:'union_spouses' },
+      ()=>debouncedReload())
+    .on('postgres_changes',{ event:'INSERT', schema:'public', table:'union_children' },
+      ({ new:row })=>{
+        if(state.unions[row.union_id]&&!state.unions[row.union_id].children.includes(row.member_id))
+          state.unions[row.union_id].children.push(row.member_id);
+        debouncedReload();
+      }
+    )
+
+    .subscribe(status=>{
+      if(status==='SUBSCRIBED'){
+        setSyncStatus('live');
+        stopPolling(); // Realtime actif → arrêter le polling si démarré
+      }
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+        setSyncStatus('error');
+        // Réessayer avec le polling en attendant la reconnexion
+        if(!_pollTimer) startPolling();
+      }
+      if(status==='CLOSED'){
+        setSyncStatus('off');
+        if(!_pollTimer) startPolling();
+      }
+    });
+}
+
+// markLocal est appelé directement dans createRoot, addSpouse, addChild
+
+/* ═══════════════════════════
+   INIT
+═══════════════════════════ */
+async function initApp(){
+  toast('Chargement…');
+  try {
+    await loadState();
+    render(); renderPanel();
+    setTimeout(centerView, 80);
+    toast('Arbre chargé');
+    initRealtime(); // démarrer la sync temps réel
+  } catch(e){
+    toast('Erreur de chargement : '+e.message);
+  }
+}
+
+// Démarrage : vérifier auth puis lancer
+(async ()=>{
+  const ok = await checkLogin().catch(()=>false);
+  if(ok){
+    initApp();
+  } else {
+    showLoginScreen();
+  }
+})();
+
+setCursor();
+
+// ── Mobile panel toggle ──
+const panelEl        = document.getElementById('panel');
+const btnPanelToggle = document.getElementById('btn-panel-toggle');
+
+function isMobile(){ return window.innerWidth <= 640; }
+
+function centerOnMobileSelect(){
+  setTimeout(()=>{
+    const id=selectedId||selectedUnionId;
+    if(!id) return;
+    const {nodes}=layout();
+    const node=nodes.find(n=>n.id===id);
+    if(!node) return;
+    const ca=document.getElementById('canvas-wrap');
+    const targetX=ca.offsetWidth/2;
+    const targetY=ca.offsetHeight/2;
+    gEl.style.transition='transform 0.4s cubic-bezier(0.4,0,0.2,1)';
+    transform.x=targetX-node.x*transform.k;
+    transform.y=targetY-node.y*transform.k;
+    applyT();
+    setTimeout(()=>{ gEl.style.transition=''; },450);
+  },320); // attend la fin de l'animation d'ouverture du bandeau
+}
+
+function openMobilePanel(){
+  panelEl.classList.add('mobile-open');
+  btnPanelToggle.classList.add('panel-is-open');
+  centerOnMobileSelect();
+}
+function closeMobilePanel(){
+  panelEl.classList.remove('mobile-open');
+  btnPanelToggle.classList.remove('panel-is-open');
+}
+
+btnPanelToggle.addEventListener('click', ()=>{
+  panelEl.classList.contains('mobile-open') ? closeMobilePanel() : openMobilePanel();
+});
+
+})();
+</script>
+</body>
+</html>
