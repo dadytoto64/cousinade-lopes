@@ -2586,8 +2586,11 @@ async function pollOnce(){
         if(existing.name !== m.name){
           existing.name = m.name; changed = true;
         }
-        if(m.thumb_url && existing.thumb !== m.thumb_url){
-          existing.thumb = m.thumb_url; changed = true;
+        if(m.thumb && existing.thumb !== m.thumb){
+          existing.thumb = m.thumb; changed = true;
+        }
+        if(m.photoUrl && existing.photoUrl !== m.photoUrl){
+          existing.photoUrl = m.photoUrl; changed = true;
         }
         if(existing.unions.length !== m.unions.length){
           existing.unions = m.unions; changed = true;
@@ -2626,6 +2629,14 @@ function startPolling(){
   pollOnce(); // première passe immédiate
   _pollTimer = setInterval(pollOnce, POLL_INTERVAL);
 }
+
+/* ── Refresh au retour sur l'onglet ─────────────────────────
+   Déclenche un pollOnce() quand l'utilisateur revient sur la page
+   (changement d'onglet, déverrouillage écran, alt-tab).
+────────────────────────────────────────────────────────────── */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible') pollOnce();
+});
 
 function stopPolling(){
   clearInterval(_pollTimer);
