@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Arbre Généalogique</title>
+<title>la descendance de pépé et mémé</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
 
@@ -88,6 +88,22 @@ header {
 }
 .hbtn:hover { background: var(--bg2); color: var(--text); }
 
+/* ── Language switcher ── */
+.lang-switcher { display: flex; gap: 3px; align-items: center; }
+.lang-btn {
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  padding: 1px 3px;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  transition: border-color 0.15s, opacity 0.15s;
+  opacity: 0.4;
+}
+.lang-btn.active { border-color: var(--accent2); opacity: 1; }
+.lang-btn:hover { opacity: 0.8; }
+
 
 /* ── Main ── */
 main { flex: 1; display: flex; overflow: hidden; }
@@ -114,6 +130,8 @@ main { flex: 1; display: flex; overflow: hidden; }
 svg#tree { width: 100%; height: 100%; position: relative; z-index: 1; touch-action: none; }
 svg#tree.cur-grab     { cursor: grab; }
 svg#tree.cur-grabbing { cursor: grabbing; }
+svg#tree.admin-mode .member-node,
+svg#tree.admin-mode .union-node-grp { cursor: move; }
 
 /* ── Empty state ── */
 #empty-state {
@@ -223,7 +241,7 @@ svg#tree.cur-grabbing { cursor: grabbing; }
   display: flex; align-items: center; justify-content: center;
   overflow: hidden; flex-shrink: 0;
 }
-.av img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.av img { width: 100%; height: 100%; object-fit: cover; }
 .av-name { font-weight: 500; font-size: 14px; }
 .av-gen  { font-size: 11px; color: var(--text3); }
 .upload-label {
@@ -237,6 +255,124 @@ svg#tree.cur-grabbing { cursor: grabbing; }
   transition: background 0.12s, border-color 0.12s;
 }
 .upload-label:hover { background: var(--bg2); border-color: var(--accent2); color: var(--accent); }
+
+/* ── Galerie photos ── */
+.gallery-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.82);
+  z-index: 900;
+  display: none; align-items: center; justify-content: center;
+}
+.gallery-overlay.open { display: flex; }
+.gallery-container {
+  background: var(--surface);
+  border-radius: 14px;
+  width: min(680px, 96vw);
+  max-height: 92vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.35);
+}
+.gallery-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.gallery-title { display: flex; align-items: center; gap: 10px; }
+.gallery-title-name { font-weight: 600; font-size: 15px; }
+.gallery-count {
+  font-size: 11px; color: var(--text3);
+  background: var(--bg2); padding: 2px 8px; border-radius: 10px;
+}
+.gallery-close {
+  background: none; border: none; cursor: pointer; font-size: 18px;
+  color: var(--text2); padding: 4px 8px; border-radius: 6px; line-height: 1;
+}
+.gallery-close:hover { background: var(--bg2); }
+.gallery-main {
+  flex: 1; display: flex; align-items: center;
+  padding: 16px 12px; min-height: 0; gap: 6px;
+}
+.gallery-preview {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: 180px; max-height: 380px; position: relative; overflow: hidden;
+}
+.gallery-preview img {
+  max-width: 100%; max-height: 380px;
+  object-fit: contain; border-radius: 8px;
+  display: none;
+}
+.gallery-preview img.visible { display: block; }
+.gallery-empty-msg { color: var(--text3); font-size: 13px; display: none; }
+.gallery-empty-msg.visible { display: block; }
+.gallery-nav {
+  background: var(--surface); border: 1px solid var(--border2); border-radius: 50%;
+  width: 34px; height: 34px; cursor: pointer; font-size: 20px;
+  color: var(--text2); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.12s;
+}
+.gallery-nav:hover:not(:disabled) { background: var(--bg2); }
+.gallery-nav:disabled { opacity: 0.28; cursor: default; }
+.gallery-footer {
+  border-top: 1px solid var(--border);
+  padding: 10px 14px 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  flex-shrink: 0;
+}
+.gallery-thumbs {
+  display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+.gallery-thumb {
+  width: 50px; height: 50px; flex-shrink: 0;
+  border-radius: 6px; overflow: hidden;
+  border: 2px solid transparent; cursor: pointer;
+  transition: border-color 0.12s; background: var(--bg2);
+}
+.gallery-thumb.active { border-color: var(--accent2); }
+.gallery-thumb.featured { border-color: var(--gold); }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-star {
+  position: absolute; top: 2px; left: 2px;
+  font-size: 10px; line-height: 1;
+  background: var(--gold); color: #fff;
+  border-radius: 3px; padding: 1px 3px;
+  pointer-events: none;
+}
+.gallery-thumb { position: relative; }
+.gallery-actions {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.gallery-set-thumb-btn {
+  padding: 7px 13px; border: 1px solid var(--gold);
+  border-radius: 7px; background: var(--surface);
+  color: var(--accent); font-size: 12px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: background 0.12s;
+}
+.gallery-set-thumb-btn:hover:not(:disabled) { background: var(--gold-lt); }
+.gallery-set-thumb-btn:disabled { opacity: 0.45; cursor: default; border-color: var(--border); color: var(--text3); }
+.gallery-add-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px;
+  border: 1.5px dashed var(--border2); border-radius: 7px;
+  font-size: 12px; color: var(--text2); cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+  font-family: 'DM Sans', sans-serif;
+}
+.gallery-add-btn:hover { background: var(--bg2); border-color: var(--accent2); color: var(--accent); }
+.gallery-del-btn {
+  padding: 7px 13px; border: 1px solid #d4a0a0;
+  border-radius: 7px; background: var(--surface);
+  color: var(--danger); font-size: 12px; cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: background 0.12s; margin-left: auto;
+}
+.gallery-del-btn:hover:not(:disabled) { background: var(--danger-lt); }
+.gallery-del-btn:disabled { opacity: 0.3; cursor: default; }
+
 .divider { height: 1px; background: var(--border); margin: 2px 0; }
 .section-title { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
 .action-btn {
@@ -259,6 +395,7 @@ svg#tree.cur-grabbing { cursor: grabbing; }
 .action-btn.danger { border-color: #d4a0a0; color: var(--danger); }
 .action-btn.danger:hover { background: var(--danger-lt); }
 .btn-ico { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+.btn-ico-union { width: 20px; height: 20px; flex-shrink: 0; vertical-align: middle; }
 .union-card {
   background: var(--gold-lt);
   border: 1px solid rgba(201,151,58,0.3);
@@ -330,6 +467,72 @@ svg#tree.cur-grabbing { cursor: grabbing; }
 ::-webkit-scrollbar { width:5px; }
 ::-webkit-scrollbar-track { background:transparent; }
 ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+/* ── Admin password modal ── */
+#admin-pwd-modal { display:none; position:fixed; inset:0; background:rgba(44,36,24,0.5); z-index:60; align-items:center; justify-content:center; }
+#admin-pwd-modal.open { display:flex; }
+#admin-pwd-box { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:32px; width:300px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:14px; }
+#admin-pwd-title { font-family:'Lora',serif; font-size:18px; color:var(--accent); text-align:center; }
+#admin-pwd-subtitle { font-size:12px; color:var(--text3); text-align:center; margin-top:-6px; }
+#admin-pwd-input { width:100%; padding:10px 12px; border:1px solid var(--border2); border-radius:8px; font-size:14px; background:var(--bg); color:var(--text); box-sizing:border-box; }
+#admin-pwd-error { color:#a32d2d; font-size:12px; text-align:center; display:none; }
+#admin-pwd-submit { padding:11px; background:var(--accent); color:#fff; border:none; border-radius:8px; font-size:14px; font-family:'DM Sans',sans-serif; cursor:pointer; }
+#admin-pwd-submit:hover { background:var(--accent2); }
+#admin-pwd-cancel { padding:8px; background:transparent; color:var(--text2); border:none; border-radius:8px; font-size:13px; font-family:'DM Sans',sans-serif; cursor:pointer; text-align:center; }
+#admin-pwd-cancel:hover { background:var(--bg2); }
+
+/* ── Admin drawer ── */
+#admin-overlay { display:none; position:fixed; inset:0; background:rgba(44,36,24,0.4); z-index:50; }
+#admin-overlay.open { display:block; }
+#admin-drawer {
+  position:fixed; top:0; right:0; height:100dvh; width:480px; max-width:100vw;
+  background:var(--surface); border-left:1px solid var(--border);
+  display:flex; flex-direction:column;
+  transform:translateX(100%); transition:transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  z-index:51; box-shadow:-4px 0 24px rgba(44,36,24,0.12);
+}
+#admin-drawer.open { transform:translateX(0); }
+.admin-header { padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.admin-title { font-family:'Lora',serif; font-size:17px; font-weight:600; color:var(--text); flex:1; }
+.admin-close { width:30px; height:30px; border:none; background:transparent; border-radius:6px; color:var(--text2); font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.12s; }
+.admin-close:hover { background:var(--bg2); }
+.admin-tabs { display:flex; border-bottom:1px solid var(--border); flex-shrink:0; }
+.admin-tab { flex:1; padding:10px 14px; font-size:13px; font-weight:500; color:var(--text2); border:none; background:transparent; cursor:pointer; border-bottom:2px solid transparent; transition:color 0.12s,border-color 0.12s; font-family:'DM Sans',sans-serif; }
+.admin-tab:hover { color:var(--text); }
+.admin-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+.admin-body { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+.admin-tab-pane { display:none; flex:1; overflow-y:auto; padding:14px; flex-direction:column; gap:8px; }
+.admin-tab-pane.active { display:flex; }
+.event-item { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer; transition:background 0.12s,border-color 0.12s; }
+.event-item:hover { background:var(--bg2); border-color:var(--border2); }
+.event-item.expanded { border-color:var(--accent2); }
+.event-header { display:flex; align-items:center; gap:9px; }
+.event-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.event-label { font-size:13px; flex:1; color:var(--text); line-height:1.4; }
+.event-date { font-size:11px; color:var(--text3); flex-shrink:0; white-space:nowrap; }
+.event-type-badge { font-size:10px; padding:2px 6px; border-radius:4px; background:var(--bg2); color:var(--text3); flex-shrink:0; }
+.event-detail { display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+.event-item.expanded .event-detail { display:block; }
+.event-detail-lbl { font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:0.06em; color:var(--text3); margin-bottom:3px; }
+.event-detail-json { font-family:monospace; font-size:11px; background:var(--bg2); border-radius:5px; padding:6px 8px; color:var(--text2); white-space:pre-wrap; word-break:break-all; max-height:100px; overflow-y:auto; margin-bottom:8px; }
+.restore-wrap { display:flex; align-items:center; gap:8px; margin-top:4px; }
+.restore-btn { padding:5px 12px; border:1px solid var(--border2); border-radius:6px; background:var(--surface); color:var(--text2); font-size:12px; cursor:pointer; font-family:'DM Sans',sans-serif; transition:background 0.12s,border-color 0.12s,color 0.12s; }
+.restore-btn:hover { background:var(--gold-lt); border-color:var(--gold); color:var(--accent); }
+.restore-cancel { font-size:12px; color:var(--text3); cursor:pointer; text-decoration:underline; }
+.restore-cancel:hover { color:var(--text); }
+.history-load-more { padding:10px; text-align:center; font-size:12px; color:var(--text3); cursor:pointer; border:1px dashed var(--border2); border-radius:8px; transition:background 0.12s; }
+.history-load-more:hover { background:var(--bg2); }
+.admin-section-title { font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:0.07em; color:var(--text3); padding:4px 0 2px; }
+.admin-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px; }
+.admin-card-title { font-size:14px; font-weight:500; color:var(--text); }
+.admin-card-desc { font-size:12px; color:var(--text2); line-height:1.5; }
+.admin-btn { padding:9px 14px; border-radius:7px; border:1px solid var(--border2); background:var(--surface); color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:8px; transition:background 0.12s; width:100%; }
+.admin-btn:hover { background:var(--bg2); }
+.admin-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+.admin-btn.primary:hover { background:var(--accent2); }
+.admin-btn.danger { color:var(--danger); border-color:#d4a0a0; }
+.admin-btn.danger:hover { background:var(--danger-lt); }
+.import-preview { background:var(--blue-lt); border:1px solid var(--blue-mid); border-radius:7px; padding:10px 12px; font-size:12px; color:var(--blue); }
 
 /* ── Mobile responsive ── */
 #btn-panel-toggle { display: none; }
@@ -424,19 +627,23 @@ svg#tree.cur-grabbing { cursor: grabbing; }
 
 <div id="app" style="display:flex;flex-direction:column;height:100dvh;overflow:hidden">
 <header>
-  <div class="logo">Arbre <span>Généalogique</span></div>
+  <div class="logo" data-i18n-html="logo">Arbre <span>Généalogique</span></div>
+
+  <div class="lang-switcher">
+    <button class="lang-btn active" data-lang="fr" title="Français">🇫🇷</button>
+    <button class="lang-btn" data-lang="pt" title="Português">🇵🇹</button>
+  </div>
 
   <div class="header-actions">
-    <button id="btn-panel-toggle" title="Afficher/masquer le panneau">☰</button>
-    <div id="sync-indicator" title="Synchronisation temps réel" style="
+    <button id="btn-panel-toggle" data-i18n-title="panelToggleTitle" title="Afficher/masquer le panneau">☰</button>
+    <div id="sync-indicator" data-i18n-title="syncTitle" title="Synchronisation temps réel" style="
       display:flex;align-items:center;gap:5px;font-size:11px;
       color:var(--text3);padding:4px 8px;border-radius:6px;
       border:1px solid var(--border);background:var(--bg2)">
       <span id="sync-dot" style="width:7px;height:7px;border-radius:50%;background:#9c8e7a;flex-shrink:0"></span>
       <span id="sync-label">—</span>
     </div>
-    <button class="hbtn" id="btn-export">⬇ SVG</button>
-    <button class="hbtn" id="btn-reset">↺ Reset</button>
+    <button class="hbtn" id="btn-admin" data-i18n="btnAdmin">⚙ Admin</button>
   </div>
 </header>
 
@@ -445,9 +652,9 @@ svg#tree.cur-grabbing { cursor: grabbing; }
     <svg id="tree"></svg>
     <div id="empty-state">
       <div class="empty-icon">🌳</div>
-      <div class="empty-title">Commencez votre arbre</div>
-      <div class="empty-sub">Créez le membre racine pour démarrer.<br>Ajoutez ensuite conjoints et enfants.</div>
-      <button class="start-btn" id="btn-start">+ Créer le membre racine</button>
+      <div class="empty-title" data-i18n="emptyTitle">Commencez votre arbre</div>
+      <div class="empty-sub" data-i18n-html="emptySub">Créez le membre racine pour démarrer.<br>Ajoutez ensuite partenaires et enfants.</div>
+      <button class="start-btn" id="btn-start" data-i18n="btnCreateRoot">+ Créer le membre racine</button>
     </div>
     <div class="zoom-bar">
       <button class="zbtn" id="zoom-in">+</button>
@@ -459,7 +666,7 @@ svg#tree.cur-grabbing { cursor: grabbing; }
   <div id="panel">
     <div id="panel-handle"></div>
     <div class="panel-header">
-      <div class="panel-name" id="panel-name">Arbre généalogique</div>
+      <div class="panel-name" id="panel-name">la descendance de pépé et mémé</div>
       <div class="panel-sub"  id="panel-sub">Sélectionnez un membre</div>
     </div>
     <div class="panel-body" id="panel-body">
@@ -477,32 +684,411 @@ svg#tree.cur-grabbing { cursor: grabbing; }
   <div class="modal">
     <h3 id="modal-title">Nouveau membre</h3>
     <div class="field-group">
-      <label class="field-label" for="modal-input">Prénom</label>
-      <input class="field-input" id="modal-input" placeholder="Entrez un prénom..." autocomplete="off"/>
+      <label class="field-label" for="modal-input" data-i18n="modalFieldLabel">Prénom</label>
+      <input class="field-input" id="modal-input" data-i18n-placeholder="modalPlaceholder" placeholder="Entrez un prénom..." autocomplete="off"/>
     </div>
     <div class="modal-actions">
-      <button class="mbtn" id="modal-cancel">Annuler</button>
-      <button class="mbtn primary" id="modal-confirm">Confirmer</button>
+      <button class="mbtn" id="modal-cancel" data-i18n="modalCancel">Annuler</button>
+      <button class="mbtn primary" id="modal-confirm" data-i18n="modalConfirm">Confirmer</button>
     </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modal-delete">
   <div class="modal" style="width:400px;max-width:92vw">
-    <h3 style="color:var(--danger)">⚠️ Confirmer la suppression</h3>
+    <h3 style="color:var(--danger)" data-i18n="modalDeleteTitle">⚠️ Confirmer la suppression</h3>
     <div id="modal-delete-body" style="font-size:13px;line-height:1.6;max-height:50vh;overflow-y:auto"></div>
     <div class="modal-actions">
-      <button class="mbtn" id="modal-delete-cancel">Annuler</button>
-      <button class="mbtn" id="modal-delete-confirm" style="background:var(--danger);color:#fff;border-color:var(--danger)">Supprimer définitivement</button>
+      <button class="mbtn" id="modal-delete-cancel" data-i18n="modalCancel">Annuler</button>
+      <button class="mbtn" id="modal-delete-confirm" style="background:var(--danger);color:#fff;border-color:var(--danger)" data-i18n="modalDeleteConfirm">Supprimer définitivement</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Galerie photos ── -->
+<div id="modal-gallery" class="gallery-overlay">
+  <div class="gallery-container">
+    <div class="gallery-header">
+      <div class="gallery-title">
+        <span class="gallery-title-name" id="gallery-member-name"></span>
+        <span class="gallery-count" id="gallery-count">0</span>
+      </div>
+      <button class="gallery-close" id="gallery-close" aria-label="Fermer">✕</button>
+    </div>
+    <div class="gallery-main">
+      <button class="gallery-nav" id="gallery-prev" disabled>&#8249;</button>
+      <div class="gallery-preview">
+        <img id="gallery-img" src="" alt=""/>
+        <div class="gallery-empty-msg" id="gallery-empty"></div>
+      </div>
+      <button class="gallery-nav" id="gallery-next" disabled>&#8250;</button>
+    </div>
+    <div class="gallery-footer">
+      <div class="gallery-thumbs" id="gallery-thumbs"></div>
+      <div class="gallery-actions">
+        <label class="gallery-add-btn" for="gallery-inp-photo">📷 Ajouter une photo</label>
+        <input type="file" id="gallery-inp-photo" accept="image/*" style="display:none"/>
+        <button class="gallery-set-thumb-btn" id="gallery-set-thumb" disabled></button>
+        <button class="gallery-del-btn" id="gallery-del" disabled>🗑 Supprimer</button>
+      </div>
     </div>
   </div>
 </div>
 
 <div id="toast"></div>
 
+<!-- ── Admin password modal ── -->
+<div id="admin-pwd-modal">
+  <div id="admin-pwd-box">
+    <div id="admin-pwd-title" data-i18n="adminTitle">⚙ Administration</div>
+    <div id="admin-pwd-subtitle" data-i18n="adminPwdSubtitle">Mot de passe administrateur requis</div>
+    <input id="admin-pwd-input" type="password" data-i18n-placeholder="adminPwdPlaceholder" placeholder="Mot de passe admin…" autocomplete="current-password"/>
+    <div id="admin-pwd-error" data-i18n="adminPwdError">Mot de passe incorrect</div>
+    <button id="admin-pwd-submit" data-i18n="adminPwdSubmit">Accéder</button>
+    <button id="admin-pwd-cancel" data-i18n="modalCancel">Annuler</button>
+  </div>
+</div>
+
+<!-- ── Admin drawer ── -->
+<div id="admin-overlay"></div>
+<div id="admin-drawer">
+  <div class="admin-header">
+    <div class="admin-title" data-i18n="adminDrawerTitle">⚙ Administration</div>
+    <button class="admin-close" id="admin-close-btn">✕</button>
+  </div>
+  <div class="admin-tabs">
+    <button class="admin-tab active" data-tab="history" data-i18n="adminTabHistory">📋 Historique</button>
+    <button class="admin-tab" data-tab="exportimport" data-i18n="adminTabExport">📦 Export / Import</button>
+  </div>
+  <div class="admin-body">
+    <div class="admin-tab-pane active" id="admin-pane-history">
+      <div id="history-list">
+        <div style="text-align:center;padding:40px 20px;color:var(--text3);font-size:13px">Chargement…</div>
+      </div>
+    </div>
+    <div class="admin-tab-pane" id="admin-pane-exportimport">
+      <div class="admin-section-title" data-i18n="sectionExport">Exporter</div>
+      <div class="admin-card">
+        <div class="admin-card-title" data-i18n="exportCardTitle">📤 Export JSON</div>
+        <div class="admin-card-desc" data-i18n="exportCardDesc">Télécharge l'arbre complet (membres, unions, relations) et tout l'historique au format JSON.</div>
+        <button class="admin-btn primary" id="btn-export-json" data-i18n="btnExportJson">⬇ Télécharger le fichier JSON</button>
+      </div>
+      <div class="admin-section-title" style="margin-top:4px" data-i18n="sectionImport">Importer</div>
+      <div class="admin-card">
+        <div class="admin-card-title" data-i18n="importCardTitle">📥 Import JSON</div>
+        <div class="admin-card-desc" data-i18n-html="importCardDesc">Remplace l'arbre actuel par le contenu d'un fichier exporté. <strong>L'état actuel sera perdu</strong> sauf s'il figure dans l'historique.</div>
+        <label class="admin-btn" for="import-file-input" style="cursor:pointer;justify-content:center" data-i18n="btnChooseFile">📂 Choisir un fichier JSON…</label>
+        <input type="file" id="import-file-input" accept=".json" style="display:none"/>
+        <div id="import-preview" style="display:none" class="import-preview"></div>
+        <button class="admin-btn danger" id="btn-import-confirm" style="display:none;justify-content:center" data-i18n="btnImportConfirm">⚠ Remplacer l'arbre maintenant</button>
+      </div>
+      <div class="admin-section-title" style="margin-top:4px" data-i18n="sectionPositions">Positions manuelles</div>
+      <div class="admin-card">
+        <div class="admin-card-title" data-i18n="positionsCardTitle">🔄 Réinitialiser les positions</div>
+        <div class="admin-card-desc" data-i18n="positionsCardDesc">Efface tous les déplacements manuels et revient au positionnement automatique. Les nœuds marqués d'un point orange seront replacés.</div>
+        <button class="admin-btn danger" id="btn-reset-positions" data-i18n="btnResetPositions">Réinitialiser toutes les positions</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 'use strict';
+
+/* ═══════════════════════════
+   I18N
+═══════════════════════════ */
+let lang = localStorage.getItem('lang') || 'fr';
+
+const I18N = {
+  fr: {
+    logo:             'la descendance de <span>pépé et mémé</span>',
+    btnAdmin:         '⚙ Admin',
+    panelToggleTitle: 'Afficher/masquer le panneau',
+    syncTitle:        'Synchronisation temps réel',
+    emptyTitle:       'Commencez votre arbre',
+    emptySub:         'Créez le membre racine pour démarrer.<br>Ajoutez ensuite partenaires et enfants.',
+    btnCreateRoot:    '+ Créer le membre racine',
+    panelDefaultName: 'la descendance de pépé et mémé',
+    panelDefaultSub:  'Sélectionnez un membre ou une union',
+    panelEmptyHint:   "Cliquez sur un membre<br>pour l'éditer, ou sur une<br>+ union pour gérer les enfants.",
+    memberSub:        (g)=>`Membre · Génération ${g}`,
+    labelGen:         (g)=>`Génération ${g}`,
+    labelGenShort:    (g)=>`Gén. ${g}`,
+    labelFirstName:   'Prénom',
+    placeholderFirstName: 'Prénom...',
+    labelBirth:       'Date de naissance',
+    labelPhoto:       'Photos',
+    btnAddPhoto:      '📷 Ajouter une photo',
+    btnViewPhotos:    '🖼 Voir les photos',
+    sectionActions:   'Actions',
+    btnAddSpouse:     '+ Ajouter un partenaire',
+    sectionUnionOrder:'Ordre des unions',
+    unionWith:        (n)=>`union avec : ${n}`,
+    unionNoSpouse:    'union sans partenaire',
+    btnDeleteMember:  '🗑 Supprimer ce membre',
+    mobBtnPhoto:      '📷 Photo',
+    mobBtnGallery:    '🖼 Photos',
+    mobBtnSpouse:     '+ Partenaire',
+    mobBtnDelete:     '🗑 Supprimer',
+    unionTitle:       'Union',
+    sectionSpouses:   'Partenaires',
+    sectionChildren:  (n)=>`Enfants (${n})`,
+    noChildren:       "Aucun enfant pour l'instant.",
+    noChildrenMob:    'Aucun enfant.',
+    sectionParents:   'Parents',
+    btnAddChild:      '👶 Ajouter un enfant',
+    genLabels:        ['Arrière-arrière-grands-parents','Arrière-grands-parents','Grands-parents','Parents','Enfants','Petits-enfants','Arrière-petits-enfants'],
+    eventTypeLabel:   { ADD_MEMBER:'+ membre', EDIT_MEMBER:'✎ modif', DELETE_MEMBER:'✕ suppression', ADD_UNION:'♥ union', ADD_CHILD:'+ enfant', DELETE_UNION:'✕ union', UPLOAD_PHOTO:'📷 photo', RESTORE:'↺ restauration', IMPORT:'📥 import' },
+    modalFieldLabel:  'Prénom',
+    modalPlaceholder: 'Entrez un prénom...',
+    modalCancel:      'Annuler',
+    modalConfirm:     'Confirmer',
+    modalDeleteTitle: '⚠️ Confirmer la suppression',
+    modalDeleteConfirm:'Supprimer définitivement',
+    modalTitleRoot:   'Membre racine',
+    modalTitleSpouse: 'Nouveau partenaire',
+    modalTitleChild:  'Nouvel enfant',
+    defaultMember:    'Nouveau',
+    deleteAbout:      (n)=>`<p>Vous êtes sur le point de supprimer :<br><strong>${n}</strong></p>`,
+    deleteUnions:     (n)=>`<p style="margin-top:10px"><strong>Unions supprimées (${n}) :</strong></p>`,
+    deleteUnionItem:  (names)=>names ? `Union avec ${names}` : 'Union',
+    deleteDescendants:(n)=>`<p style="margin-top:10px"><strong>Membres aussi supprimés (descendants – ${n}) :</strong></p>`,
+    deleteIrreversible:'<p style="margin-top:12px;color:var(--danger);font-weight:600">Cette action est irréversible.</p>',
+    adminTitle:       '⚙ Administration',
+    adminPwdSubtitle: 'Mot de passe administrateur requis',
+    adminPwdPlaceholder:'Mot de passe admin…',
+    adminPwdError:    'Mot de passe incorrect',
+    adminPwdSubmit:   'Accéder',
+    adminDrawerTitle: '⚙ Administration',
+    adminTabHistory:  '📋 Historique',
+    adminTabExport:   '📦 Export / Import',
+    sectionExport:    'Exporter',
+    exportCardTitle:  '📤 Export JSON',
+    exportCardDesc:   "Télécharge l'arbre complet (membres, unions, relations) et tout l'historique au format JSON.",
+    btnExportJson:    '⬇ Télécharger le fichier JSON',
+    sectionImport:    'Importer',
+    importCardTitle:  '📥 Import JSON',
+    importCardDesc:   "Remplace l'arbre actuel par le contenu d'un fichier exporté. <strong>L'état actuel sera perdu</strong> sauf s'il figure dans l'historique.",
+    btnChooseFile:    '📂 Choisir un fichier JSON…',
+    btnImportConfirm: "⚠ Remplacer l'arbre maintenant",
+    sectionPositions: 'Positions manuelles',
+    positionsCardTitle:'🔄 Réinitialiser les positions',
+    positionsCardDesc: "Efface tous les déplacements manuels et revient au positionnement automatique. Les nœuds marqués d'un point orange seront replacés.",
+    btnResetPositions:'Réinitialiser toutes les positions',
+    historyLoading:   'Chargement…',
+    historyEmpty:     'Aucun événement enregistré.',
+    historyError:     (msg)=>`Erreur : ${msg}`,
+    historyBefore:    'Avant',
+    historyAfter:     'Après',
+    historyGen:       (n)=>`(gén. ${n})`,
+    historyRestore:   '↺ Restaurer ici',
+    historyConfirm:   'Confirmer ?',
+    historyCancel:    'Annuler',
+    importPreview:    (mem,uni,date,hist)=>`<strong>Fichier prêt à importer</strong><br>${mem} membre(s) · ${uni} union(s)<br>Exporté le ${date}${hist?` · ${hist} événement(s) d'historique`:''}`,
+    galleryTitle:        'Photos',
+    galleryEmpty:        'Aucune photo pour ce membre.',
+    btnSetAsThumbnail:   '★ Définir comme miniature',
+    labelCurrentThumbnail:'★ Miniature actuelle',
+    toastThumbnailSet:   'Miniature mise à jour',
+    toastPhotoDeleted:   'Photo supprimée',
+    toastUploading:   'Upload en cours…',
+    toastPhotoSaved:  'Photo sauvegardée',
+    toastErrUpload:   (msg)=>`Erreur upload : ${msg}`,
+    toastSpouseAdded: 'Partenaire ajouté',
+    toastMemberDeleted:'Membre supprimé',
+    toastChildAdded:  'Enfant ajouté',
+    toastRootCreated: 'Membre racine créé',
+    toastSvgExported: 'SVG exporté',
+    toastResetInfo:   'Pour réinitialiser, utilisez directement Supabase Dashboard.',
+    toastEmptyTree:   'Arbre vide',
+    toastLoading:     'Chargement…',
+    toastLoaded:      'Arbre chargé',
+    toastLoadError:   (msg)=>`Erreur de chargement : ${msg}`,
+    toastRestoring:   'Restauration en cours…',
+    toastRestored:    'Arbre restauré',
+    toastRestoreError:(msg)=>`Erreur restauration : ${msg}`,
+    toastExporting:   'Export en cours…',
+    toastExported:    'Export téléchargé',
+    toastExportError: (msg)=>`Erreur export : ${msg}`,
+    toastInvalidJson: (msg)=>`Fichier JSON invalide : ${msg}`,
+    toastImporting:   'Import en cours…',
+    toastImported:    'Arbre importé',
+    toastImportError: (msg)=>`Erreur import : ${msg}`,
+    toastPositionsReset:'Positions réinitialisées',
+    toastNetworkError:'Erreur réseau',
+    toastError:       (msg)=>`Erreur : ${msg}`,
+    toastConflict:    'Conflit : ce membre a été modifié par quelqu\'un d\'autre.',
+    toastMemberAdded: (name)=>`👤 ${name} ajouté`,
+    toastMemberRemovedRt:(name)=>`🗑 ${name} supprimé`,
+    dateLocale:       'fr-FR',
+    loginTitle:       'Arbre <em>Généalogique</em>',
+    loginSubtitle:    'Entrez le mot de passe pour accéder',
+    loginPlaceholder: 'Mot de passe…',
+    loginError:       'Mot de passe incorrect',
+    loginSubmit:      'Accéder',
+  },
+  pt: {
+    logo:             'koïtadinhos <span>dos garots</span>',
+    btnAdmin:         '⚙ Admin',
+    panelToggleTitle: 'Mostrar/ocultar painel',
+    syncTitle:        'Sincronização em tempo real',
+    emptyTitle:       'Comece a sua árvore',
+    emptySub:         'Crie o membro raiz para começar.<br>Adicione depois parceiros e filhos.',
+    btnCreateRoot:    '+ Criar o membro raiz',
+    panelDefaultName: 'koïtadinhos dos garots',
+    panelDefaultSub:  'Selecione um membro ou uma união',
+    panelEmptyHint:   'Clique num membro<br>para editar, ou numa<br>+ união para gerir os filhos.',
+    memberSub:        (g)=>`Membro · Geração ${g}`,
+    labelGen:         (g)=>`Geração ${g}`,
+    labelGenShort:    (g)=>`Ger. ${g}`,
+    labelFirstName:   'Nome',
+    placeholderFirstName: 'Nome...',
+    labelBirth:       'Data de nascimento',
+    labelPhoto:       'Fotos',
+    btnAddPhoto:      '📷 Adicionar uma foto',
+    btnViewPhotos:    '🖼 Ver as fotos',
+    sectionActions:   'Ações',
+    btnAddSpouse:     '+ Adicionar parceiro',
+    sectionUnionOrder:'Ordem das uniões',
+    unionWith:        (n)=>`união com: ${n}`,
+    unionNoSpouse:    'união sem parceiro',
+    btnDeleteMember:  '🗑 Remover este membro',
+    mobBtnPhoto:      '📷 Foto',
+    mobBtnGallery:    '🖼 Fotos',
+    mobBtnSpouse:     '+ Parceiro',
+    mobBtnDelete:     '🗑 Remover',
+    unionTitle:       'União',
+    sectionSpouses:   'Parceiros',
+    sectionChildren:  (n)=>`Filhos (${n})`,
+    noChildren:       'Nenhum filho por agora.',
+    noChildrenMob:    'Nenhum filho.',
+    sectionParents:   'Pais',
+    btnAddChild:      '👶 Adicionar um filho',
+    genLabels:        ['Tataravós','Bisavós','Avós','Pais','Filhos','Netos','Bisnetos'],
+    eventTypeLabel:   { ADD_MEMBER:'+ membro', EDIT_MEMBER:'✎ modif.', DELETE_MEMBER:'✕ remoção', ADD_UNION:'♥ união', ADD_CHILD:'+ filho', DELETE_UNION:'✕ união', UPLOAD_PHOTO:'📷 foto', RESTORE:'↺ restauro', IMPORT:'📥 importar' },
+    modalFieldLabel:  'Nome',
+    modalPlaceholder: 'Introduza um nome...',
+    modalCancel:      'Cancelar',
+    modalConfirm:     'Confirmar',
+    modalDeleteTitle: '⚠️ Confirmar eliminação',
+    modalDeleteConfirm:'Eliminar definitivamente',
+    modalTitleRoot:   'Membro raiz',
+    modalTitleSpouse: 'Novo parceiro',
+    modalTitleChild:  'Novo filho',
+    defaultMember:    'Novo',
+    deleteAbout:      (n)=>`<p>Está prestes a eliminar:<br><strong>${n}</strong></p>`,
+    deleteUnions:     (n)=>`<p style="margin-top:10px"><strong>Uniões removidas (${n}):</strong></p>`,
+    deleteUnionItem:  (names)=>names ? `União com ${names}` : 'União',
+    deleteDescendants:(n)=>`<p style="margin-top:10px"><strong>Membros também removidos (descendentes – ${n}):</strong></p>`,
+    deleteIrreversible:'<p style="margin-top:12px;color:var(--danger);font-weight:600">Esta ação é irreversível.</p>',
+    adminTitle:       '⚙ Administração',
+    adminPwdSubtitle: 'Palavra-passe de administrador necessária',
+    adminPwdPlaceholder:'Palavra-passe admin…',
+    adminPwdError:    'Palavra-passe incorreta',
+    adminPwdSubmit:   'Aceder',
+    adminDrawerTitle: '⚙ Administração',
+    adminTabHistory:  '📋 Histórico',
+    adminTabExport:   '📦 Exportar / Importar',
+    sectionExport:    'Exportar',
+    exportCardTitle:  '📤 Exportar JSON',
+    exportCardDesc:   'Descarrega a árvore completa (membros, uniões, relações) e todo o histórico em formato JSON.',
+    btnExportJson:    '⬇ Descarregar ficheiro JSON',
+    sectionImport:    'Importar',
+    importCardTitle:  '📥 Importar JSON',
+    importCardDesc:   'Substitui a árvore atual pelo conteúdo de um ficheiro exportado. <strong>O estado atual será perdido</strong> salvo se constar no histórico.',
+    btnChooseFile:    '📂 Escolher ficheiro JSON…',
+    btnImportConfirm: '⚠ Substituir a árvore agora',
+    sectionPositions: 'Posições manuais',
+    positionsCardTitle:'🔄 Reiniciar posições',
+    positionsCardDesc: 'Apaga todos os movimentos manuais e volta ao posicionamento automático. Os nós marcados com um ponto laranja serão reposicionados.',
+    btnResetPositions:'Reiniciar todas as posições',
+    historyLoading:   'A carregar…',
+    historyEmpty:     'Nenhum evento registado.',
+    historyError:     (msg)=>`Erro: ${msg}`,
+    historyBefore:    'Antes',
+    historyAfter:     'Depois',
+    historyGen:       (n)=>`(ger. ${n})`,
+    historyRestore:   '↺ Restaurar aqui',
+    historyConfirm:   'Confirmar?',
+    historyCancel:    'Cancelar',
+    importPreview:    (mem,uni,date,hist)=>`<strong>Ficheiro pronto para importar</strong><br>${mem} membro(s) · ${uni} união(ões)<br>Exportado a ${date}${hist?` · ${hist} evento(s) de histórico`:''}`,
+    galleryTitle:        'Fotos',
+    galleryEmpty:        'Nenhuma foto para este membro.',
+    btnSetAsThumbnail:   '★ Definir como miniatura',
+    labelCurrentThumbnail:'★ Miniatura atual',
+    toastThumbnailSet:   'Miniatura atualizada',
+    toastPhotoDeleted:   'Foto eliminada',
+    toastUploading:   'Upload em curso…',
+    toastPhotoSaved:  'Foto guardada',
+    toastErrUpload:   (msg)=>`Erro no upload: ${msg}`,
+    toastSpouseAdded: 'Parceiro adicionado',
+    toastMemberDeleted:'Membro removido',
+    toastChildAdded:  'Filho adicionado',
+    toastRootCreated: 'Membro raiz criado',
+    toastSvgExported: 'SVG exportado',
+    toastResetInfo:   'Para reiniciar, use diretamente o Supabase Dashboard.',
+    toastEmptyTree:   'Árvore vazia',
+    toastLoading:     'A carregar…',
+    toastLoaded:      'Árvore carregada',
+    toastLoadError:   (msg)=>`Erro de carregamento: ${msg}`,
+    toastRestoring:   'Restauro em curso…',
+    toastRestored:    'Árvore restaurada',
+    toastRestoreError:(msg)=>`Erro no restauro: ${msg}`,
+    toastExporting:   'Exportação em curso…',
+    toastExported:    'Exportação descarregada',
+    toastExportError: (msg)=>`Erro na exportação: ${msg}`,
+    toastInvalidJson: (msg)=>`Ficheiro JSON inválido: ${msg}`,
+    toastImporting:   'Importação em curso…',
+    toastImported:    'Árvore importada',
+    toastImportError: (msg)=>`Erro na importação: ${msg}`,
+    toastPositionsReset:'Posições reiniciadas',
+    toastNetworkError:'Erro de rede',
+    toastError:       (msg)=>`Erro: ${msg}`,
+    toastConflict:    'Conflito: este membro foi modificado por outra pessoa.',
+    toastMemberAdded: (name)=>`👤 ${name} adicionado`,
+    toastMemberRemovedRt:(name)=>`🗑 ${name} removido`,
+    dateLocale:       'pt-PT',
+    loginTitle:       'Árvore <em>Genealógica</em>',
+    loginSubtitle:    'Introduza a palavra-passe para aceder',
+    loginPlaceholder: 'Palavra-passe…',
+    loginError:       'Palavra-passe incorreta',
+    loginSubmit:      'Aceder',
+  },
+};
+
+function t(key, ...args){
+  const val = I18N[lang][key];
+  if(typeof val === 'function') return val(...args);
+  return val !== undefined ? val : key;
+}
+
+function applyLang(){
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const v = I18N[lang][el.dataset.i18n];
+    if(v !== undefined) el.textContent = typeof v === 'function' ? v() : v;
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el=>{
+    const v = I18N[lang][el.dataset.i18nHtml];
+    if(v !== undefined) el.innerHTML = typeof v === 'function' ? v() : v;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+    const v = I18N[lang][el.dataset.i18nPlaceholder];
+    if(v !== undefined) el.placeholder = typeof v === 'function' ? v() : v;
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el=>{
+    const v = I18N[lang][el.dataset.i18nTitle];
+    if(v !== undefined) el.title = typeof v === 'function' ? v() : v;
+  });
+  document.querySelectorAll('.lang-btn').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+  GEN_LABELS = I18N[lang].genLabels;
+  Object.assign(EVENT_TYPE_LABEL, I18N[lang].eventTypeLabel);
+  if(selectedUnionId) renderUnionPanel(selectedUnionId);
+  else renderPanel();
+}
 
 /* ═══════════════════════════
    CONSTANTES
@@ -511,11 +1097,7 @@ const NS             = 'http://www.w3.org/2000/svg';
 const CW             = 80, CH = 96, HGAP = 28, VGAP = 100;
 const CLICK_THRESHOLD = 5; // px — mouvement minimal pour déclencher un drag
 
-const GEN_LABELS = [
-  'Arrière-arrière-grands-parents','Arrière-grands-parents',
-  'Grands-parents','Parents','Enfants',
-  'Petits-enfants','Arrière-petits-enfants',
-];
+let GEN_LABELS = I18N[lang].genLabels;
 
 function setCursor(state){
   const cl = svgEl.classList;
@@ -545,15 +1127,15 @@ function showLoginScreen(){
   div.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:9999';
   div.innerHTML=`
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:36px;width:320px;text-align:center;box-shadow:var(--shadow)">
-      <div style="font-family:Lora,serif;font-size:22px;color:var(--accent);margin-bottom:6px">Arbre <em>Généalogique</em></div>
-      <div style="font-size:13px;color:var(--text3);margin-bottom:24px">Entrez le mot de passe pour accéder</div>
-      <input id="pwd-input" type="password" placeholder="Mot de passe…"
+      <div style="font-family:Lora,serif;font-size:22px;color:var(--accent);margin-bottom:6px">${t('loginTitle')}</div>
+      <div style="font-size:13px;color:var(--text3);margin-bottom:24px">${t('loginSubtitle')}</div>
+      <input id="pwd-input" type="password" placeholder="${t('loginPlaceholder')}"
         style="width:100%;padding:10px 12px;border:1px solid var(--border2);border-radius:8px;
                font-size:14px;background:var(--bg);color:var(--text);margin-bottom:12px"/>
-      <div id="pwd-error" style="color:#a32d2d;font-size:12px;margin-bottom:10px;display:none">Mot de passe incorrect</div>
+      <div id="pwd-error" style="color:#a32d2d;font-size:12px;margin-bottom:10px;display:none">${t('loginError')}</div>
       <button id="pwd-btn" style="width:100%;padding:11px;background:var(--accent);color:#fff;
         border:none;border-radius:8px;font-size:14px;font-family:DM Sans,sans-serif;cursor:pointer">
-        Accéder
+        ${t('loginSubmit')}
       </button>
     </div>`;
   document.body.appendChild(div);
@@ -585,6 +1167,16 @@ let state = { members:{}, unions:{} };
 let selectedId = null;
 let selectedUnionId = null;
 
+/* ── Positions manuelles (admin) ── */
+let manualPos = { members:{}, unions:{} };
+function loadManualPos(){
+  try{ manualPos=JSON.parse(localStorage.getItem('ft_manual_pos')||'{"members":{},"unions":{}}'); }
+  catch(e){ manualPos={members:{},unions:{}}; }
+}
+function saveManualPos(){
+  localStorage.setItem('ft_manual_pos', JSON.stringify(manualPos));
+}
+
 /* ── Couche API ── */
 async function api(method, path, body){
   const res = await fetch('/api/'+path, {
@@ -594,7 +1186,9 @@ async function api(method, path, body){
   });
   if(!res.ok){
     const e = await res.json().catch(()=>({error:'Erreur réseau'}));
-    throw new Error(e.error||'Erreur');
+    const err = new Error(e.error||'Erreur');
+    if(res.status===409) err.conflict=true;
+    throw err;
   }
   return res.json();
 }
@@ -608,16 +1202,16 @@ async function loadState(){
 async function createRoot(name){
   const { member } = await api('POST','members',{ name:name||'Ancêtre', gen:0, offset_x:0 });
   state.members[member.id]={ id:member.id, name:member.name, gen:0, offsetX:0,
-    photo:null, thumb:member.thumb_url||null, photoUrl:member.photo_url||null, unions:[] };
+    photo:null, thumb:member.thumb_url||null, photoUrl:member.photo_url||null, unions:[], birthDate:null };
   markLocal(member.id);
   return member.id;
 }
 
 async function addSpouse(mid, name){
   const m=state.members[mid];
-  const { member: sp } = await api('POST','members',{ name:name||'Conjoint', gen:m.gen, offset_x:0 });
+  const { member: sp } = await api('POST','members',{ name:name||'Partenaire', gen:m.gen, offset_x:0 });
   const { union } = await api('POST','unions',{ spouseIds:[mid, sp.id] });
-  state.members[sp.id]={ id:sp.id, name:sp.name, gen:m.gen, offsetX:0, photo:null, thumb:null, unions:[union.id] };
+  state.members[sp.id]={ id:sp.id, name:sp.name, gen:m.gen, offsetX:0, photo:null, thumb:null, unions:[union.id], birthDate:null };
   state.unions[union.id]={ id:union.id, spouses:[mid,sp.id], children:[] };
   m.unions.push(union.id);
   markLocal(sp.id);
@@ -631,7 +1225,7 @@ async function addChild(unionId, name){
   const gen=parentGen+1;
   const { member: child } = await api('POST','members',{ name:name||'Enfant', gen, offset_x:0 });
   await api('PUT','unions',{ unionId, childId:child.id });
-  state.members[child.id]={ id:child.id, name:child.name, gen, offsetX:0, photo:null, thumb:null, unions:[] };
+  state.members[child.id]={ id:child.id, name:child.name, gen, offsetX:0, photo:null, thumb:null, unions:[], birthDate:null };
   u.children.push(child.id);
   markLocal(child.id);
   return child.id;
@@ -676,26 +1270,26 @@ function confirmDeleteMember(mid, onConfirm){
   const { memberIds, unionIds }=computeDeleteImpact(mid);
   const others=memberIds.filter(id=>id!==mid);
 
-  let html=`<p>Vous êtes sur le point de supprimer :<br><strong>${m.name}</strong></p>`;
+  let html=t('deleteAbout',m.name);
 
   if(unionIds.length){
-    html+=`<p style="margin-top:10px"><strong>Unions supprimées (${unionIds.length}) :</strong></p><ul style="margin:4px 0 0 16px">`;
+    html+=t('deleteUnions',unionIds.length)+`<ul style="margin:4px 0 0 16px">`;
     unionIds.forEach(uid=>{
       const u=state.unions[uid];
       if(!u) return;
       const spouseNames=u.spouses.filter(s=>s!==mid).map(s=>state.members[s]?.name||'?').join(' & ');
-      html+=`<li>${spouseNames ? 'Union avec '+spouseNames : 'Union'}</li>`;
+      html+=`<li>${t('deleteUnionItem',spouseNames)}</li>`;
     });
     html+=`</ul>`;
   }
 
   if(others.length){
-    html+=`<p style="margin-top:10px"><strong>Membres aussi supprimés (descendants – ${others.length}) :</strong></p><ul style="margin:4px 0 0 16px">`;
+    html+=t('deleteDescendants',others.length)+`<ul style="margin:4px 0 0 16px">`;
     others.forEach(id=>{ html+=`<li>${state.members[id]?.name||id}</li>`; });
     html+=`</ul>`;
   }
 
-  html+=`<p style="margin-top:12px;color:var(--danger);font-weight:600">Cette action est irréversible.</p>`;
+  html+=t('deleteIrreversible');
 
   document.getElementById('modal-delete-body').innerHTML=html;
   document.getElementById('modal-delete').classList.add('open');
@@ -715,19 +1309,60 @@ document.getElementById('modal-delete').addEventListener('click',e=>{
 
 async function renameMember(mid, name){
   if(!state.members[mid]) return;
+  const prevName=state.members[mid].name;
+  const prevUpdatedAt=state.members[mid].updatedAt;
   state.members[mid].name=name||'?';
-  await api('PUT','members',{ id:mid, name:name||'?' });
+  try{
+    const {member}=await api('PUT','members',{ id:mid, name:name||'?', updated_at:prevUpdatedAt });
+    state.members[mid].updatedAt=member.updated_at||null;
+  }catch(err){
+    state.members[mid].name=prevName;
+    if(err.conflict){ toast(t('toastConflict')); await loadState(); render(); if(selectedId===mid) renderPanel(); }
+  }
+}
+
+async function setBirthDate(mid, date){
+  if(!state.members[mid]) return;
+  const prevDate=state.members[mid].birthDate;
+  const prevUpdatedAt=state.members[mid].updatedAt;
+  state.members[mid].birthDate=date||null;
+  try{
+    const {member}=await api('PUT','members',{ id:mid, birth_date:date||null, updated_at:prevUpdatedAt });
+    state.members[mid].updatedAt=member.updated_at||null;
+  }catch(err){
+    state.members[mid].birthDate=prevDate;
+    if(err.conflict){ toast(t('toastConflict')); await loadState(); render(); if(selectedId===mid) renderPanel(); }
+  }
 }
 
 
-function pixelate(dataUrl,cb){
+function makeThumbnail(dataUrl, cb){
   const img=new Image();
   img.onload=()=>{
-    const c=document.createElement('canvas'); c.width=32; c.height=32;
-    const ctx=c.getContext('2d'); ctx.imageSmoothingEnabled=false;
-    const t=document.createElement('canvas'); t.width=8; t.height=8;
-    t.getContext('2d').drawImage(img,0,0,8,8); ctx.drawImage(t,0,0,32,32);
-    cb(c.toDataURL());
+    const size=120;
+    const c=document.createElement('canvas'); c.width=size; c.height=size;
+    const ctx=c.getContext('2d');
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    const s=Math.min(img.width,img.height);
+    const sx=(img.width-s)/2, sy=(img.height-s)/2;
+    ctx.drawImage(img,sx,sy,s,s,0,0,size,size);
+    cb(c.toDataURL('image/jpeg',0.88));
+  }; img.src=dataUrl;
+}
+
+function compressOriginal(dataUrl, cb){
+  const MAX=1200, QUALITY=0.80;
+  const img=new Image();
+  img.onload=()=>{
+    let w=img.width, h=img.height;
+    if(w<=MAX && h<=MAX){ cb(dataUrl); return; }
+    if(w>h){ h=Math.round(h*MAX/w); w=MAX; }
+    else    { w=Math.round(w*MAX/h); h=MAX; }
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    const ctx=c.getContext('2d');
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,0,0,w,h);
+    cb(c.toDataURL('image/jpeg',QUALITY));
   }; img.src=dataUrl;
 }
 
@@ -751,11 +1386,13 @@ async function uploadPhoto(mid, originalBase64, thumbBase64, mimeType){
        → Sans enfants, centré entre les conjoints (pas d'autre référence).
        → Recalculé systématiquement en étape 4 — ne jamais sauter cette étape.
 
-   R2. mX[conjoint] = uX[uid] ± STEP/2
-       → Les conjoints sont symétriques autour du nœud union (étape 4b).
-       → L'ordre gauche/droite suit orderedRow() (ordre dans la génération).
-       → Exception : membres "pivot" (remariages multiples avec enfants) — leur X
-         est la moyenne de leurs uX, ils ne sont pas déplacés par étape 4b.
+   R2. Tout partenaire d'union est positionné immédiatement adjacent à son conjoint.
+       → Union avec enfants (étape 4b) : mX[conjoint] = uX[uid] ± STEP/2.
+         L'ordre gauche/droite suit orderedRow().
+       → Union sans enfants : mX[partner] = mX[spouse] ± rs*STEP (slot via placeEmptyUnionsOf).
+         placeEmptyUnionsOf doit être appelé pour le pivot ET ses conjoints
+         (les conjoints sont posés par placeUnion, jamais par placeMember).
+       → Exception pivot : leur X = moyenne de leurs uX ; non déplacés en étape 4b.
 
    R3. mean(mX[enfants]) = uX[uid]
        → Les enfants sont centrés collectivement sous l'union.
@@ -806,15 +1443,45 @@ function layout(){
     pivots.forEach(pid=>{
       const myU=(members[pid]?.unions||[])
         .map(uid=>localU.find(u=>u.id===uid)).filter(Boolean);
+      // Pour les remariages (≥2 unions avec enfants), les partenaires des unions
+      // côté gauche doivent précéder le pivot dans l'ordre — sinon placeUnion
+      // place le pivot à gauche du partenaire, et le pivot override le remet au
+      // centre, mettant les deux côté droit du nœud union.
+      const parentU=myU.filter(u=>u.children.length>0);
+      const leftCount=Math.floor(parentU.length/2);
+      // Premier union côté droit : le pivot est inséré juste avant lui.
+      // S'applique dès qu'il y a ≥1 union avec enfants (leftCount peut valoir 0).
+      const firstRightParent=parentU.length>0?parentU[leftCount]:null;
       const grp=[];
+      let pivotAdded=false;
       myU.forEach(u=>{
+        if(!pivotAdded&&firstRightParent&&u.id===firstRightParent.id){
+          if(!placed.has(pid)){placed.add(pid);grp.push(pid);}
+          pivotAdded=true;
+        }
         if(usedU.has(u.id)) return; usedU.add(u.id);
         u.spouses.filter(s=>s!==pid).forEach(s=>{
           if(!placed.has(s)){placed.add(s);grp.push(s);}
         });
-        if(!placed.has(pid)){placed.add(pid);grp.push(pid);}
+        // Fallback (aucune union avec enfants) : pivot après le 1er partenaire
+        if(!pivotAdded&&!firstRightParent){
+          if(!placed.has(pid)){placed.add(pid);grp.push(pid);}
+          pivotAdded=true;
+        }
       });
+      if(!pivotAdded&&!placed.has(pid)){placed.add(pid);grp.push(pid);}
       grp.forEach(id=>result.push(id));
+    });
+    // Phase 0b : flush partenaires des conjoints placés par le bloc pivot.
+    // Sans cette étape, un frère résiduel (Phase 1) peut s'intercaler entre
+    // un conjoint pivot et son partenaire d'union secondaire (ex : C1 pivot
+    // + union vide C1-ConjointDeConjoint → FILS2 s'insère entre eux).
+    [...result].forEach(id=>{
+      localU.forEach(u=>{
+        if(usedU.has(u.id)||!u.spouses.includes(id)) return;
+        usedU.add(u.id);
+        u.spouses.filter(s=>s!==id&&!placed.has(s)).forEach(s=>{placed.add(s);result.push(s);});
+      });
     });
     // Phase 1 : frères/sœurs groupés — évite que les "conjoints de conjoints"
     // s'intercalent entre frères. On cherche les unions parentes (enfants dans
@@ -900,6 +1567,37 @@ function layout(){
 
   const mX={}, uX={};
 
+  // Place les partenaires des unions sans enfants d'un membre déjà positionné.
+  // Extrait en helper car il doit s'exécuter pour le pivot ET pour ses conjoints
+  // (les conjoints sont posés par placeUnion directement, jamais par placeMember).
+  function placeEmptyUnionsOf(mid){
+    const m=members[mid]; if(!m) return;
+    const myX=mX[mid]; if(myX==null) return;
+    const row2=orderedRow(m.gen);
+    const midIdx2=row2.indexOf(mid);
+    let ls=1, rs=1;
+    m.unions.forEach(uid=>{
+      const u=unions[uid]; if(!u||u.children.length===0) return;
+      if(uX[uid]==null) return;
+      const diff=uX[uid]-myX;
+      if(diff>0)  rs=Math.max(rs,Math.ceil(diff/STEP+1));
+      else if(diff<0) ls=Math.max(ls,Math.ceil(-diff/STEP+1));
+    });
+    const _ncLeft=[], _ncRight=[];
+    m.unions.forEach(uid=>{
+      const u=unions[uid]; if(!u||u.children.length>0||uX[uid]!=null) return;
+      const partner=u.spouses.find(s=>s!==mid);
+      if(!partner||mX[partner]!=null) return;
+      const pIdx=row2.indexOf(partner);
+      if(pIdx<0||pIdx>midIdx2) _ncRight.push({uid,partner,pIdx});
+      else _ncLeft.push({uid,partner,pIdx});
+    });
+    _ncLeft.sort((a,b)=>b.pIdx-a.pIdx);
+    _ncRight.sort((a,b)=>a.pIdx-b.pIdx);
+    _ncLeft.forEach(({uid,partner})=>{mX[partner]=myX-ls*STEP;uX[uid]=myX-(ls-0.5)*STEP;ls++;});
+    _ncRight.forEach(({uid,partner})=>{mX[partner]=myX+rs*STEP;uX[uid]=myX+(rs-0.5)*STEP;rs++;});
+  }
+
   function placeUnion(uid, centerX){
     const u=unions[uid]; if(!u||uX[uid]!=null) return;
     uX[uid]=centerX;
@@ -974,35 +1672,14 @@ function layout(){
       // Pivot au barycentre de ses unions
       const uxVals=parentU.map(u=>uX[u.id]).filter(v=>v!=null);
       mX[mid]=uxVals.length>0?(Math.min(...uxVals)+Math.max(...uxVals))/2:centerX;
+      // Les conjoints du pivot sont posés par placeUnion (jamais par placeMember),
+      // donc leur bloc union-vide ne s'exécute pas automatiquement.
+      parentU.forEach(pu=>{
+        pu.spouses.filter(s=>s!==mid).forEach(spouseId=>placeEmptyUnionsOf(spouseId));
+      });
     }
     // Placer les conjoints des unions sans enfants (omis dans les branches avec enfants)
-    const myX=mX[mid]??centerX;
-    {
-      const row2=orderedRow(m.gen);
-      const midIdx2=row2.indexOf(mid);
-      // Initialiser ls/rs en sautant les slots occupés par les co-conjoints des unions avec enfants
-      let ls=1, rs=1;
-      m.unions.forEach(uid=>{
-        const u=unions[uid]; if(!u||u.children.length===0) return;
-        const partner=u.spouses.find(s=>s!==mid);
-        if(partner==null||mX[partner]==null) return;
-        const diff=mX[partner]-myX;
-        if(diff>0)  rs=Math.max(rs, Math.ceil(diff/STEP+1));
-        else if(diff<0) ls=Math.max(ls, Math.ceil(-diff/STEP+1));
-      });
-      m.unions.forEach(uid=>{
-        const u=unions[uid]; if(!u||u.children.length>0||uX[uid]!=null) return;
-        const partner=u.spouses.find(s=>s!==mid);
-        if(!partner||mX[partner]!=null) return;
-        const pIdx=row2.indexOf(partner);
-        const pRight=pIdx<0||pIdx>midIdx2;
-        if(pRight){
-          mX[partner]=myX+rs*STEP; uX[uid]=myX+(rs-0.5)*STEP; rs++;
-        } else {
-          mX[partner]=myX-ls*STEP; uX[uid]=myX-(ls-0.5)*STEP; ls++;
-        }
-      });
-    }
+    placeEmptyUnionsOf(mid);
   }
 
   // Racines : membres de gen 0 non enfants d'une union
@@ -1185,12 +1862,27 @@ function render(){
 
   const {nodes,links,maxGen}=layout();
 
+  // Appliquer les déplacements manuels (mode admin)
+  svgEl.classList.add('admin-mode');
+  if(Object.keys(manualPos.members).length||Object.keys(manualPos.unions).length){
+    nodes.forEach(n=>{
+      const off=n.type==='member'?manualPos.members[n.id]:manualPos.unions[n.id];
+      if(off){ n.x+=(off.dx||0); }
+    });
+    const mPosAdj={}, uPosAdj={};
+    nodes.forEach(n=>{ if(n.type==='member') mPosAdj[n.id]={x:n.x,y:n.y}; else uPosAdj[n.id]={x:n.x,y:n.y}; });
+    links.length=0;
+    Object.values(state.unions).forEach(u=>{
+      const up=uPosAdj[u.id]; if(!up) return;
+      u.spouses.forEach(sid=>{ const sp=mPosAdj[sid]; if(sp) links.push({type:'spouse',x1:sp.x,y1:sp.y+CH/2,x2:up.x,y2:up.y}); });
+      u.children.forEach(cid=>{ const cp=mPosAdj[cid]; if(cp) links.push({type:'child',x1:up.x,y1:up.y,x2:cp.x,y2:cp.y-CH/2}); });
+    });
+  }
+
   // Bandes génération
   for(let gn=0;gn<=maxGen;gn++){
     const y=gn*(CH+VGAP);
     mkEl('rect',{x:'-4000',y:`${y-10}`,width:'8000',height:`${CH+20}`,class:gn%2===0?'gen-band-even':'gen-band-odd'},gEl);
-    const lbl=GEN_LABELS[Math.max(0,GEN_LABELS.length-1-(maxGen-gn))]||`Gén. ${gn+1}`;
-    mkT(lbl,{x:'-14',y:`${y+CH/2+4}`,'text-anchor':'end',class:'gen-lbl'},gEl);
   }
 
   // Liens
@@ -1206,8 +1898,9 @@ function render(){
   nodes.forEach(n=>{
     if(n.type==='union'){
       const selU = selectedUnionId===n.id;
+      const uOff = manualPos.unions[n.id];
       const gr=mkEl('g',{class:'union-node-grp',transform:`translate(${n.x},${n.y})`,
-        'data-union-id':n.id,style:'cursor:pointer'},gEl);
+        'data-union-id':n.id},gEl);
       mkEl('rect',{x:'-18',y:'-18',width:'36',height:'36',rx:'8',
         class:'union-ring'+(selU?' sel-union':'')},gr);
       mkEl('rect',{x:'-2',y:'-10',width:'4',height:'20',rx:'2',
@@ -1218,9 +1911,9 @@ function render(){
         if(e.button!==0) return;
         e.stopPropagation();
         drag={
-          kind:'union',
-          unionId:n.id,
+          kind:'move-union', unionId:n.id,
           startMouseX:e.clientX, startMouseY:e.clientY,
+          startDx:manualPos.unions[n.id]?.dx||0,
           moved:false,
         };
       });
@@ -1236,18 +1929,22 @@ function render(){
     mkEl('rect',{x:`${-hw}`,y:`${-hh}`,width:`${CW}`,height:`${CH}`,rx:'9',class:cardCls},gr);
 
     const ph=CH-24;
+    mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6',
+      fill:sel?'#b8d8ef':'#d6e8f5'},gr);
     if(m.thumb){
-      const pid='p_'+n.id;
-      const pat=mkEl('pattern',{id:pid,patternUnits:'objectBoundingBox',x:'0',y:'0',width:'1',height:'1'},defsEl);
-      mkEl('image',{href:m.thumb,x:'0',y:'0',width:'1',height:'1',preserveAspectRatio:'xMidYMid slice'},pat);
-      mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6',fill:`url(#${pid})`},gr);
+      const cp=mkEl('clipPath',{id:`clip-${n.id}`},defsEl);
+      mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6'},cp);
+      mkEl('image',{href:m.thumb,x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,
+        preserveAspectRatio:'xMidYMid slice','clip-path':`url(#clip-${n.id})`},gr);
     } else {
-      mkEl('rect',{x:`${-hw+4}`,y:`${-hh+4}`,width:`${CW-8}`,height:`${ph}`,rx:'6',
-        fill:sel?'#b8d8ef':'#d6e8f5'},gr);
       drawSil(gr,0,-hh+4+ph/2-4,40,sel?'sel':'');
     }
     mkT(m.name.length>11?m.name.slice(0,10)+'…':m.name,
-      {'text-anchor':'middle',y:`${hh-8}`,'font-size':'11','font-weight':'500',fill:'#2c2418'},gr);
+      {'text-anchor':'middle',y:`${m.birthDate?hh-16:hh-8}`,'font-size':'15','font-weight':'500',fill:'#2c2418'},gr);
+    if(m.birthDate){
+      mkT(`° ${m.birthDate.slice(0,4)}`,{'text-anchor':'middle',y:`${hh-4}`,'font-size':'11',fill:'#6b5d48'},gr);
+    }
+    const mOff=manualPos.members[n.id];
 
     gr.addEventListener('mousedown', onCardMousedown);
   });
@@ -1259,13 +1956,14 @@ function render(){
 ═══════════════════════════ */
 /*
   drag = {
-    kind          : 'card' | 'pan' | 'union'
-    memberId      : string (si kind==='card')
-    unionId       : string (si kind==='union')
+    kind          : 'card' | 'pan' | 'union' | 'move-member' | 'move-union'
+    memberId      : string (si kind==='card' | 'move-member')
+    unionId       : string (si kind==='union' | 'move-union')
     startMouseX   : number
     startMouseY   : number
-    panStartX     : number   (si kind==='pan')
-    panStartY     : number   (si kind==='pan')
+    panStartX     : number   (si kind==='pan' | 'card')
+    panStartY     : number   (si kind==='pan' | 'card')
+    startDx/Dy    : number   (si kind==='move-*', offset initial)
     moved         : boolean
   }
 */
@@ -1275,7 +1973,12 @@ function onCardMousedown(e){
   if(e.button!==0) return;
   e.stopPropagation();
   const mid=e.currentTarget.getAttribute('data-id');
-  drag={ kind:'card', memberId:mid, startMouseX:e.clientX, startMouseY:e.clientY, moved:false };
+  drag={
+    kind:'move-member', memberId:mid,
+    startMouseX:e.clientX, startMouseY:e.clientY,
+    startDx:manualPos.members[mid]?.dx||0,
+    moved:false,
+  };
 }
 
 /* Mousedown sur le fond SVG */
@@ -1322,6 +2025,22 @@ window.addEventListener('mousemove',e=>{
     transform.y=e.clientY-drag.panStartY;
     applyT();
     setCursor('panning');
+
+  } else if(drag.kind==='move-member'){
+    const svgDx=(e.clientX-drag.startMouseX)/transform.k;
+    const svgDy=(e.clientY-drag.startMouseY)/transform.k;
+    manualPos.members[drag.memberId]={ dx:drag.startDx+svgDx };
+    saveManualPos();
+    render();
+    setCursor('panning');
+
+  } else if(drag.kind==='move-union'){
+    const svgDx=(e.clientX-drag.startMouseX)/transform.k;
+    const svgDy=(e.clientY-drag.startMouseY)/transform.k;
+    manualPos.unions[drag.unionId]={ dx:drag.startDx+svgDx };
+    saveManualPos();
+    render();
+    setCursor('panning');
   }
 });
 
@@ -1332,12 +2051,12 @@ window.addEventListener('mouseup',e=>{
 
   if(!wasMoved){
     /* ── Simple clic ── */
-    if(drag.kind==='card'){
+    if(drag.kind==='card'||drag.kind==='move-member'){
       selectedId=drag.memberId;
       selectedUnionId=null;
       render(); renderPanel();
       if(isMobile()) openMobilePanel();
-    } else if(drag.kind==='union'){
+    } else if(drag.kind==='union'||drag.kind==='move-union'){
       selectedUnionId=drag.unionId;
       selectedId=null;
       render(); renderUnionPanel(drag.unionId);
@@ -1374,25 +2093,58 @@ svgEl.addEventListener('wheel',e=>{
 
 /* ═══════════════════════════
    TOUCH (mobile pan / pinch)
+   Long press (500 ms) requis pour déplacer un nœud — évite les conflits avec le pan.
 ═══════════════════════════ */
 let ts=null;
+let longPressTimer=null;
+
+function cancelLongPress(){
+  if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer=null; }
+}
 
 svgEl.addEventListener('touchstart',e=>{
   e.preventDefault();
+  cancelLongPress();
   if(e.touches.length===1){
     const t=e.touches[0];
     const el=document.elementFromPoint(t.clientX,t.clientY);
     const cardEl=el&&el.closest('[data-id]');
     const unionEl=el&&el.closest('[data-union-id]');
+    const mid=cardEl&&cardEl.getAttribute('data-id');
+    const uid=unionEl&&unionEl.getAttribute('data-union-id');
+    let origX=0, origY=0, nodeEl=null;
+    if(cardEl){
+      nodeEl=cardEl;
+      const m=(cardEl.getAttribute('transform')||'').match(/translate\(([^,]+),([^)]+)\)/);
+      if(m){ origX=parseFloat(m[1]); origY=parseFloat(m[2]); }
+    } else if(unionEl){
+      nodeEl=unionEl;
+      const m=(unionEl.getAttribute('transform')||'').match(/translate\(([^,]+),([^)]+)\)/);
+      if(m){ origX=parseFloat(m[1]); origY=parseFloat(m[2]); }
+    }
     ts={
-      kind:  cardEl?'card': unionEl?'union':'pan',
-      memberId: cardEl&&cardEl.getAttribute('data-id'),
-      unionId:  unionEl&&unionEl.getAttribute('data-union-id'),
+      kind:'pan',
+      memberId:mid, unionId:uid,
+      hasCard:!!cardEl, hasUnion:!!unionEl,
+      startDx:mid?(manualPos.members[mid]?.dx||0):0,
+      startDxU:uid?(manualPos.unions[uid]?.dx||0):0,
+      origX, origY, nodeEl,
       x0:t.clientX, y0:t.clientY,
       panX0:transform.x, panY0:transform.y,
-      moved:false,
+      moved:false, longPressActivated:false,
     };
+    if(cardEl||unionEl){
+      longPressTimer=setTimeout(()=>{
+        longPressTimer=null;
+        if(!ts||ts.moved) return;
+        ts.kind=cardEl?'move-member':'move-union';
+        ts.longPressActivated=true;
+        if(navigator.vibrate) navigator.vibrate(40);
+        if(ts.nodeEl) ts.nodeEl.style.opacity='0.75';
+      },500);
+    }
   } else if(e.touches.length===2){
+    cancelLongPress();
     const t1=e.touches[0],t2=e.touches[1];
     ts={
       kind:'pinch',
@@ -1407,21 +2159,34 @@ svgEl.addEventListener('touchstart',e=>{
 svgEl.addEventListener('touchmove',e=>{
   e.preventDefault();
   if(!ts) return;
-  if(e.touches.length===1 && ts.kind!=='pinch'){
+  if(e.touches.length===1&&ts.kind!=='pinch'){
     const t=e.touches[0];
     const dx=t.clientX-ts.x0, dy=t.clientY-ts.y0;
-    if(!ts.moved && Math.hypot(dx,dy)>6) ts.moved=true;
-    if(ts.moved){
-      transform.x=ts.panX0+dx;
-      transform.y=ts.panY0+dy;
-      applyT();
+    if(!ts.moved&&Math.hypot(dx,dy)>6){
+      ts.moved=true;
+      cancelLongPress();
     }
-  } else if(e.touches.length===2 && ts.kind==='pinch'){
+    if(ts.moved){
+      if(ts.kind==='move-member'){
+        const newDx=ts.startDx+dx/transform.k;
+        manualPos.members[ts.memberId]={dx:newDx};
+        if(ts.nodeEl) ts.nodeEl.setAttribute('transform',`translate(${ts.origX+(newDx-ts.startDx)},${ts.origY})`);
+      } else if(ts.kind==='move-union'){
+        const newDx=ts.startDxU+dx/transform.k;
+        manualPos.unions[ts.unionId]={dx:newDx};
+        if(ts.nodeEl) ts.nodeEl.setAttribute('transform',`translate(${ts.origX+(newDx-ts.startDxU)},${ts.origY})`);
+      } else {
+        transform.x=ts.panX0+dx;
+        transform.y=ts.panY0+dy;
+        applyT();
+      }
+    }
+  } else if(e.touches.length===2&&ts.kind==='pinch'){
     const t1=e.touches[0],t2=e.touches[1];
     const dist=Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY);
     const newK=Math.max(0.15,Math.min(4,ts.k0*(dist/ts.dist0)));
     const r=svgEl.getBoundingClientRect();
-    const cx=ts.midX-r.left, cy=ts.midY-r.top;
+    const cx=ts.midX-r.left,cy=ts.midY-r.top;
     const ratio=newK/ts.k0;
     transform.k=newK;
     transform.x=cx-(cx-ts.tx0)*ratio;
@@ -1432,13 +2197,17 @@ svgEl.addEventListener('touchmove',e=>{
 
 svgEl.addEventListener('touchend',e=>{
   e.preventDefault();
+  cancelLongPress();
   if(!ts) return;
-  if(!ts.moved && ts.kind!=='pinch'){
-    if(ts.kind==='card'){
+  if(ts.nodeEl) ts.nodeEl.style.opacity='';
+  if(ts.moved&&(ts.kind==='move-member'||ts.kind==='move-union')){
+    saveManualPos(); render();
+  } else if(!ts.moved&&!ts.longPressActivated&&ts.kind!=='pinch'){
+    if(ts.hasCard){
       selectedId=ts.memberId; selectedUnionId=null;
       render(); renderPanel();
       if(isMobile()) openMobilePanel();
-    } else if(ts.kind==='union'){
+    } else if(ts.hasUnion){
       selectedUnionId=ts.unionId; selectedId=null;
       render(); renderUnionPanel(ts.unionId);
       if(isMobile()) openMobilePanel();
@@ -1461,16 +2230,15 @@ function renderPanel(){
   const panelBody=document.getElementById('panel-body');
 
   if(!selectedId||!state.members[selectedId]){
-    panelName.textContent='Arbre généalogique';
-    panelSub.textContent='Sélectionnez un membre ou une union';
-    panelBody.innerHTML=`<div class="panel-empty"><div class="panel-empty-icon">👆</div>
-      Cliquez sur un membre<br>pour l'éditer, ou sur une<br>💍 union pour gérer les enfants.</div>`;
+    panelName.textContent=t('panelDefaultName');
+    panelSub.textContent=t('panelDefaultSub');
+    panelBody.innerHTML=`<div class="panel-empty"><div class="panel-empty-icon">👆</div>${t('panelEmptyHint')}</div>`;
     return;
   }
 
   const m=state.members[selectedId];
   panelName.textContent=m.name;
-  panelSub.textContent=`Membre · Génération ${m.gen+1}`;
+  panelSub.textContent=t('memberSub',m.gen+1);
 
   const avSvg=`<svg viewBox="0 0 56 56" fill="#8fb8d4"><circle cx="28" cy="18" r="12"/><path d="M8,48 Q8,32 28,32 Q48,32 48,48Z"/></svg>`;
   const avImg=m.thumb?`<img src="${m.thumb}" alt="${m.name}"/>`:``;
@@ -1481,42 +2249,49 @@ function renderPanel(){
     h+=`<div class="mob-top">`;
     h+=`<div class="av">${m.thumb?avImg:avSvg}</div>`;
     h+=`<div class="mob-top-info">`;
-    h+=`<input class="field-input" id="inp-name" value="${m.name}" placeholder="Prénom..." style="width:100%"/>`;
-    h+=`<div class="av-gen">Génération ${m.gen+1}</div>`;
+    h+=`<input class="field-input" id="inp-name" value="${m.name}" placeholder="${t('placeholderFirstName')}" style="width:100%"/>`;
+    h+=`<input class="field-input" id="inp-birth" type="date" value="${m.birthDate||''}" style="width:100%"/>`;
+    h+=`<div class="av-gen">${t('labelGen',m.gen+1)}</div>`;
     h+=`</div></div>`;
     h+=`<div class="mob-grid">`;
-    h+=`<label class="mob-btn" for="inp-photo">📷 Photo</label>`;
+    h+=`<label class="mob-btn" for="inp-photo">${t('mobBtnPhoto')}</label>`;
     h+=`<input type="file" id="inp-photo" accept="image/*" style="display:none"/>`;
-    h+=`<button class="mob-btn accent" id="btn-add-spouse">💍 Conjoint</button>`;
-    h+=`<button class="mob-btn danger span2" id="btn-delete">🗑 Supprimer</button>`;
+    h+=`<button class="mob-btn" id="btn-view-photos">${t('mobBtnGallery')}</button>`;
+    h+=`<button class="mob-btn accent" id="btn-add-spouse">${t('mobBtnSpouse')}</button>`;
+    h+=`<button class="mob-btn danger span2" id="btn-delete">${t('mobBtnDelete')}</button>`;
     h+=`</div>`;
   } else {
     // ── Layout desktop ──
     h+=`<div class="member-preview"><div class="av">${m.thumb?avImg:avSvg}</div>`;
-    h+=`<div><div class="av-name">${m.name}</div><div class="av-gen">Génération ${m.gen+1}</div></div></div>`;
-    h+=`<div class="field-group"><label class="field-label" for="inp-name">Prénom</label>
-      <input class="field-input" id="inp-name" value="${m.name}" placeholder="Prénom..."/></div>`;
-    h+=`<div class="field-group"><label class="field-label">Photo</label>
-      <label class="upload-label" for="inp-photo">📷 Choisir une photo</label>
+    h+=`<div><div class="av-name">${m.name}</div><div class="av-gen">${t('labelGen',m.gen+1)}</div></div></div>`;
+    h+=`<div class="field-group"><label class="field-label" for="inp-name">${t('labelFirstName')}</label>
+      <input class="field-input" id="inp-name" value="${m.name}" placeholder="${t('placeholderFirstName')}"/></div>`;
+    h+=`<div class="field-group"><label class="field-label" for="inp-birth">${t('labelBirth')}</label>
+      <input class="field-input" id="inp-birth" type="date" value="${m.birthDate||''}"/></div>`;
+    h+=`<div class="field-group"><label class="field-label">${t('labelPhoto')}</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <label class="upload-label" for="inp-photo" style="flex:1;min-width:90px;justify-content:center">${t('btnAddPhoto')}</label>
+        <button class="action-btn" id="btn-view-photos" style="flex:1;min-width:90px;padding:7px 10px"><span class="btn-ico">🖼</span>${t('btnViewPhotos')}</button>
+      </div>
       <input type="file" id="inp-photo" accept="image/*" style="display:none"/></div>`;
-    h+=`<div class="divider"></div><div class="section-title">Actions</div>`;
-    h+=`<button class="action-btn accent" id="btn-add-spouse"><span class="btn-ico">💍</span> Ajouter un conjoint</button>`;
+    h+=`<div class="divider"></div><div class="section-title">${t('sectionActions')}</div>`;
+    h+=`<button class="action-btn accent" id="btn-add-spouse"><svg class="btn-ico-union" viewBox="-18 -18 36 36" xmlns="http://www.w3.org/2000/svg"><rect x="-18" y="-18" width="36" height="36" rx="8" fill="#f5ecd3" stroke="#c9973a" stroke-width="1.5"/><rect x="-2" y="-10" width="4" height="20" rx="2" fill="#c9973a"/><rect x="-10" y="-2" width="20" height="4" rx="2" fill="#c9973a"/></svg> ${t('btnAddSpouse')}</button>`;
     if(m.unions.length>=2){
-      h+=`<div class="divider"></div><div class="section-title">Ordre des unions</div>`;
+      h+=`<div class="divider"></div><div class="section-title">${t('sectionUnionOrder')}</div>`;
       const last=m.unions.length-1;
       m.unions.forEach((uid,i)=>{
         const u=state.unions[uid]; if(!u) return;
         const partners=u.spouses.filter(s=>s!==selectedId).map(s=>state.members[s]?.name||'?');
-        const label=partners.length ? partners.join(' & ') : 'union sans conjoint';
+        const label=partners.length ? partners.join(' & ') : t('unionNoSpouse');
         h+=`<div class="order-row">
           <button class="order-btn" data-reorder-union="${uid}" data-dir="left"${i===0?' disabled':''}>&#8592;</button>
-          <div class="person-chip"><div class="chip-dot"></div><span>union avec : ${label}</span></div>
+          <div class="person-chip"><div class="chip-dot"></div><span>${t('unionWith',label)}</span></div>
           <button class="order-btn" data-reorder-union="${uid}" data-dir="right"${i===last?' disabled':''}>&#8594;</button>
         </div>`;
       });
     }
     h+=`<div class="divider"></div>`;
-    h+=`<button class="action-btn danger" id="btn-delete"><span class="btn-ico">🗑</span> Supprimer ce membre</button>`;
+    h+=`<button class="action-btn danger" id="btn-delete"><span class="btn-ico">🗑</span> ${t('btnDeleteMember')}</button>`;
   }
   panelBody.innerHTML=h;
 
@@ -1538,32 +2313,32 @@ function renderPanel(){
     if(e.key==='Enter'){ e.preventDefault(); _flushRename(); inpName.blur(); }
   });
   inpName.addEventListener('blur',()=>{ if(inpName._t) _flushRename(); });
+
+  const inpBirth=document.getElementById('inp-birth');
+  function _flushBirth(){
+    clearTimeout(inpBirth._t); inpBirth._t=null;
+    const v=inpBirth.value||null;
+    if(state.members[_mid]) setBirthDate(_mid,v).then(()=>render());
+  }
+  inpBirth.addEventListener('change',()=>{
+    clearTimeout(inpBirth._t);
+    inpBirth._t=setTimeout(_flushBirth,0);
+  });
+
   document.getElementById('inp-photo').addEventListener('change',e=>{
     const f=e.target.files[0]; if(!f) return;
-    const r=new FileReader();
-    r.onload=ev=>{
-      const originalB64=ev.target.result;
-      pixelate(originalB64, async thumbB64=>{
-        // Affichage local immédiat
-        state.members[selectedId].thumb=thumbB64;
-        render(); renderPanel();
-        // Upload vers Supabase Storage
-        try {
-          toast('Upload en cours…');
-          await uploadPhoto(selectedId, originalB64, thumbB64, f.type);
-          toast('Photo sauvegardée');
-          render(); renderPanel();
-        } catch(err){ toast('Erreur upload : '+err.message); }
-      });
-    };
-    r.readAsDataURL(f);
+    e.target.value='';
+    handlePhotoUpload(selectedId, f);
+  });
+  document.getElementById('btn-view-photos').addEventListener('click',()=>{
+    openGallery(selectedId);
   });
   document.getElementById('btn-add-spouse').addEventListener('click',()=>{
-    openModal('Nouveau conjoint', async name=>{
+    openModal(t('modalTitleSpouse'), async name=>{
       try {
         await addSpouse(selectedId,name);
-        render(); renderPanel(); toast('Conjoint ajouté');
-      } catch(e){ toast('Erreur : '+e.message); }
+        render(); renderPanel(); toast(t('toastSpouseAdded'));
+      } catch(e){ toast(t('toastError',e.message)); }
     });
   });
   document.getElementById('btn-delete').addEventListener('click',()=>{
@@ -1571,8 +2346,8 @@ function renderPanel(){
     confirmDeleteMember(_mid, async ()=>{
       try {
         await deleteMember(_mid);
-        selectedId=null; render(); renderPanel(); toast('Membre supprimé');
-      } catch(e){ toast('Erreur : '+e.message); }
+        selectedId=null; render(); renderPanel(); toast(t('toastMemberDeleted'));
+      } catch(e){ toast(t('toastError',e.message)); }
     });
   });
   panelBody.querySelectorAll('[data-reorder-union]').forEach(btn=>btn.addEventListener('click',async ()=>{
@@ -1583,7 +2358,7 @@ function renderPanel(){
     try {
       await reorderUnion(_mid, uid, dir);
       render(); renderPanel();
-    } catch(e){ toast('Erreur : '+e.message); }
+    } catch(e){ toast(t('toastError',e.message)); }
   }));
 }
 
@@ -1599,7 +2374,7 @@ function renderUnionPanel(unionId){
   if(!u){ renderPanel(); return; }
 
   const spouseNames=u.spouses.map(sid=>state.members[sid]?.name||'?').join(' & ');
-  panelName.textContent='Union';
+  panelName.textContent=t('unionTitle');
   panelSub.textContent=spouseNames;
 
   const mob=isMobile();
@@ -1611,7 +2386,7 @@ function renderUnionPanel(unionId){
       const m=state.members[id]; if(!m) return '';
       const isSpouse=table==='spouses';
       const dot=`<div class="chip-dot${isSpouse?'':' child'}"></div>`;
-      const chip=`<div class="person-chip" data-select-member="${id}">${dot}<span>${m.name}</span>${!isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">Gén. ${m.gen+1}</span>`:''}${isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">Gén. ${m.gen+1}</span>`:''}</div>`;
+      const chip=`<div class="person-chip" data-select-member="${id}">${dot}<span>${m.name}</span>${!isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">${t('labelGenShort',m.gen+1)}</span>`:''}${isSpouse&&!mob?`<span style="margin-left:auto;font-size:10px;color:var(--text3)">${t('labelGenShort',m.gen+1)}</span>`:''}</div>`;
       return `<div class="order-row">
         <button class="order-btn" data-reorder="${table}" data-member="${id}" data-dir="left"${i===0?' disabled':''}>&#8592;</button>
         ${chip}
@@ -1621,38 +2396,38 @@ function renderUnionPanel(unionId){
   }
 
   if(mob){
-    h+=`<button class="mob-btn accent mob-add-child" id="btn-add-child-union">👶 Ajouter un enfant</button>`;
+    h+=`<button class="mob-btn accent mob-add-child" id="btn-add-child-union">${t('btnAddChild')}</button>`;
     h+=`<div class="mob-union-grid">`;
     h+=`<div class="mob-union-col">`;
-    h+=`<div class="mob-section">Parents</div><div class="mob-chips">`;
+    h+=`<div class="mob-section">${t('sectionParents')}</div><div class="mob-chips">`;
     h+=orderRow(u.spouses,'spouses');
     h+=`</div></div>`;
     h+=`<div class="mob-union-col">`;
-    h+=`<div class="mob-section">Enfants (${u.children.length})</div><div class="mob-chips">`;
+    h+=`<div class="mob-section">${t('sectionChildren',u.children.length)}</div><div class="mob-chips">`;
     if(u.children.length===0)
-      h+=`<div style="font-size:11px;color:var(--text3);padding:2px 6px">Aucun enfant.</div>`;
+      h+=`<div style="font-size:11px;color:var(--text3);padding:2px 6px">${t('noChildrenMob')}</div>`;
     h+=orderRow(u.children,'children');
     h+=`</div></div>`;
     h+=`</div>`;
   } else {
-    h+=`<div class="section-title">Conjoints</div>`;
+    h+=`<div class="section-title">${t('sectionSpouses')}</div>`;
     h+=orderRow(u.spouses,'spouses');
-    h+=`<div class="divider"></div><div class="section-title">Enfants (${u.children.length})</div>`;
+    h+=`<div class="divider"></div><div class="section-title">${t('sectionChildren',u.children.length)}</div>`;
     if(u.children.length===0)
-      h+=`<div style="font-size:12px;color:var(--text3);padding:4px 0">Aucun enfant pour l'instant.</div>`;
+      h+=`<div style="font-size:12px;color:var(--text3);padding:4px 0">${t('noChildren')}</div>`;
     h+=orderRow(u.children,'children');
     h+=`<button class="action-btn accent" id="btn-add-child-union">
-      <span class="btn-ico">👶</span> Ajouter un enfant</button>`;
+      <span class="btn-ico">👶</span> ${t('btnAddChild')}</button>`;
   }
 
   panelBody.innerHTML=h;
 
   document.getElementById('btn-add-child-union').addEventListener('click',()=>{
-    openModal('Nouvel enfant', async name=>{
+    openModal(t('modalTitleChild'), async name=>{
       try {
         await addChild(unionId,name);
-        render(); renderUnionPanel(unionId); toast('Enfant ajouté');
-      } catch(e){ toast('Erreur : '+e.message); }
+        render(); renderUnionPanel(unionId); toast(t('toastChildAdded'));
+      } catch(e){ toast(t('toastError',e.message)); }
     });
   });
   panelBody.querySelectorAll('[data-select-member]').forEach(el=>el.addEventListener('click',()=>{
@@ -1668,7 +2443,7 @@ function renderUnionPanel(unionId){
     try {
       await reorderMember(unionId, table, memberId, direction);
       render(); renderUnionPanel(unionId);
-    } catch(e){ toast('Erreur : '+e.message); }
+    } catch(e){ toast(t('toastError',e.message)); }
   }));
 }
 
@@ -1732,7 +2507,7 @@ function closeModal(){ document.getElementById('modal').classList.remove('open')
 document.getElementById('modal-cancel').addEventListener('click',closeModal);
 document.getElementById('modal-confirm').addEventListener('click',()=>{
   const v=document.getElementById('modal-input').value.trim();
-  if(_cb) _cb(v||'Nouveau'); closeModal();
+  if(_cb) _cb(v||t('defaultMember')); closeModal();
 });
 document.getElementById('modal-input').addEventListener('keydown',e=>{
   if(e.key==='Enter') document.getElementById('modal-confirm').click();
@@ -1746,15 +2521,15 @@ document.getElementById('modal').addEventListener('click',e=>{
    TOAST
 ═══════════════════════════ */
 function toast(msg){
-  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),2200);
+  const toastEl=document.getElementById('toast'); toastEl.textContent=msg; toastEl.classList.add('show');
+  setTimeout(()=>toastEl.classList.remove('show'),2200);
 }
 
 /* ═══════════════════════════
    EXPORT & RESET
 ═══════════════════════════ */
-document.getElementById('btn-export').addEventListener('click',()=>{
-  const {nodes}=layout(); if(!nodes.length){ toast('Arbre vide'); return; }
+document.getElementById('btn-export')?.addEventListener('click',()=>{
+  const {nodes}=layout(); if(!nodes.length){ toast(t('toastEmptyTree')); return; }
   const clone=svgEl.cloneNode(true);
   const xs=nodes.map(n=>n.x), ys=nodes.map(n=>n.y);
   const pad=60;
@@ -1765,19 +2540,19 @@ document.getElementById('btn-export').addEventListener('click',()=>{
   const g=clone.querySelector('g'); if(g) g.removeAttribute('transform');
   const blob=new Blob([clone.outerHTML],{type:'image/svg+xml'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='arbre-genealogique.svg'; a.click(); toast('SVG exporté');
+  a.download='arbre-genealogique.svg'; a.click(); toast(t('toastSvgExported'));
 });
 
-document.getElementById('btn-reset').addEventListener('click',()=>{
-  toast('Pour réinitialiser, utilisez directement Supabase Dashboard.');
+document.getElementById('btn-reset')?.addEventListener('click',()=>{
+  toast(t('toastResetInfo'));
 });
 
 document.getElementById('btn-start').addEventListener('click',()=>{
-  openModal('Membre racine', async name=>{
+  openModal(t('modalTitleRoot'), async name=>{
     try {
       const id=await createRoot(name); selectedId=id;
-      render(); renderPanel(); setTimeout(centerView,50); toast('Membre racine créé');
-    } catch(e){ toast('Erreur : '+e.message); }
+      render(); renderPanel(); setTimeout(centerView,50); toast(t('toastRootCreated'));
+    } catch(e){ toast(t('toastError',e.message)); }
   });
 });
 
@@ -1928,8 +2703,9 @@ function initRealtime(){
           offsetX:row.offset_x||0,
           photo:null, thumb:row.thumb_url||null,
           photoUrl:row.photo_url||null, unions:[],
+          updatedAt:row.updated_at||null,
         };
-        render(); toast(`👤 ${row.name} ajouté`);
+        render(); toast(t('toastMemberAdded',row.name));
       }
     )
     .on('postgres_changes',
@@ -1945,7 +2721,7 @@ function initRealtime(){
           });
           delete state.members[row.id];
           if(selectedId===row.id){ selectedId=null; renderPanel(); }
-          render(); toast(`🗑 ${row.name} supprimé`);
+          render(); toast(t('toastMemberRemovedRt',row.name));
           return;
         }
         if(!state.members[row.id]) return;
@@ -1953,6 +2729,7 @@ function initRealtime(){
         m.name=row.name;
         if(row.thumb_url) m.thumb=row.thumb_url;
         if(row.photo_url) m.photoUrl=row.photo_url;
+        m.updatedAt=row.updated_at||null;
         render();
         if(selectedId===row.id) renderPanel();
       }
@@ -1989,18 +2766,158 @@ function initRealtime(){
 // markLocal est appelé directement dans createRoot, addSpouse, addChild
 
 /* ═══════════════════════════
+   UPLOAD PHOTO
+═══════════════════════════ */
+function handlePhotoUpload(mid, file){
+  const r=new FileReader();
+  r.onload=ev=>{
+    const rawB64=ev.target.result;
+    compressOriginal(rawB64, compressedB64=>{
+      makeThumbnail(compressedB64, async thumbB64=>{
+        state.members[mid].thumb=thumbB64;
+        render(); renderPanel();
+        try {
+          toast(t('toastUploading'));
+          await uploadPhoto(mid, compressedB64, thumbB64, 'image/jpeg');
+          toast(t('toastPhotoSaved'));
+          render(); renderPanel();
+          if(galleryMid===mid && document.getElementById('modal-gallery').classList.contains('open')){
+            const {photos}=await api('GET',`photos?memberId=${mid}`);
+            galleryPhotos=photos; galleryIdx=0; renderGallery();
+          }
+        } catch(err){ toast(t('toastErrUpload',err.message)); }
+      });
+    });
+  };
+  r.readAsDataURL(file);
+}
+
+/* ═══════════════════════════
+   GALERIE PHOTOS
+═══════════════════════════ */
+let galleryMid=null, galleryPhotos=[], galleryIdx=0;
+
+async function openGallery(mid){
+  galleryMid=mid; galleryPhotos=[]; galleryIdx=0;
+  const m=state.members[mid];
+  document.getElementById('gallery-member-name').textContent=m.name;
+  document.getElementById('gallery-count').textContent='…';
+  document.getElementById('modal-gallery').classList.add('open');
+  try {
+    const {photos}=await api('GET',`photos?memberId=${mid}`);
+    galleryPhotos=photos; renderGallery();
+  } catch(e){ toast(t('toastError',e.message)); }
+}
+
+function renderGallery(){
+  const cnt=galleryPhotos.length;
+  document.getElementById('gallery-count').textContent=`${cnt} photo${cnt!==1?'s':''}`;
+  const img=document.getElementById('gallery-img');
+  const empty=document.getElementById('gallery-empty');
+  const thumbsEl=document.getElementById('gallery-thumbs');
+  const prevBtn=document.getElementById('gallery-prev');
+  const nextBtn=document.getElementById('gallery-next');
+  const delBtn=document.getElementById('gallery-del');
+  const setThumbBtn=document.getElementById('gallery-set-thumb');
+
+  if(cnt===0){
+    img.classList.remove('visible');
+    empty.textContent=t('galleryEmpty'); empty.classList.add('visible');
+    thumbsEl.innerHTML=''; prevBtn.disabled=true; nextBtn.disabled=true;
+    delBtn.disabled=true; setThumbBtn.disabled=true; setThumbBtn.textContent='';
+    return;
+  }
+  if(galleryIdx>=cnt) galleryIdx=cnt-1;
+  if(galleryIdx<0) galleryIdx=0;
+
+  const currentPhotoUrl=state.members[galleryMid]?.photoUrl||null;
+  const isFeatured=galleryPhotos[galleryIdx].photo_url===currentPhotoUrl;
+
+  img.src=galleryPhotos[galleryIdx].photo_url;
+  img.classList.add('visible'); empty.classList.remove('visible');
+  delBtn.disabled=false;
+  prevBtn.disabled=galleryIdx===0;
+  nextBtn.disabled=galleryIdx===cnt-1;
+  setThumbBtn.disabled=isFeatured;
+  setThumbBtn.textContent=isFeatured?t('labelCurrentThumbnail'):t('btnSetAsThumbnail');
+
+  thumbsEl.innerHTML=galleryPhotos.map((p,i)=>{
+    const feat=p.photo_url===currentPhotoUrl;
+    return `<div class="gallery-thumb${i===galleryIdx?' active':''}${feat?' featured':''}" data-idx="${i}">
+      <img src="${p.thumb_url}" alt=""/>
+      ${feat?'<div class="thumb-star">★</div>':''}
+    </div>`;
+  }).join('');
+  thumbsEl.querySelectorAll('.gallery-thumb').forEach(el=>{
+    el.addEventListener('click',()=>{ galleryIdx=parseInt(el.dataset.idx); renderGallery(); });
+  });
+  const activeThumb=thumbsEl.querySelector('.gallery-thumb.active');
+  if(activeThumb) activeThumb.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+function initGallery(){
+  document.getElementById('gallery-close').addEventListener('click',()=>{
+    document.getElementById('modal-gallery').classList.remove('open');
+  });
+  document.getElementById('modal-gallery').addEventListener('click',e=>{
+    if(e.target===e.currentTarget) e.currentTarget.classList.remove('open');
+  });
+  document.getElementById('gallery-prev').addEventListener('click',()=>{
+    if(galleryIdx>0){ galleryIdx--; renderGallery(); }
+  });
+  document.getElementById('gallery-next').addEventListener('click',()=>{
+    if(galleryIdx<galleryPhotos.length-1){ galleryIdx++; renderGallery(); }
+  });
+  document.getElementById('gallery-del').addEventListener('click',async ()=>{
+    if(!galleryPhotos[galleryIdx]) return;
+    const photoId=galleryPhotos[galleryIdx].id;
+    try {
+      const {newThumb,newPhotoUrl}=await api('DELETE','photos',{photoId});
+      galleryPhotos.splice(galleryIdx,1);
+      if(galleryIdx>=galleryPhotos.length) galleryIdx=Math.max(0,galleryPhotos.length-1);
+      if(galleryMid && state.members[galleryMid]){
+        state.members[galleryMid].thumb=newThumb||null;
+        state.members[galleryMid].photoUrl=newPhotoUrl||null;
+        render(); renderPanel();
+      }
+      renderGallery(); toast(t('toastPhotoDeleted'));
+    } catch(e){ toast(t('toastError',e.message)); }
+  });
+  document.getElementById('gallery-set-thumb').addEventListener('click',async ()=>{
+    const photo=galleryPhotos[galleryIdx]; if(!photo) return;
+    try {
+      const {member:thumbMember}=await api('PUT','members',{id:galleryMid,photo_url:photo.photo_url,thumb_url:photo.thumb_url,updated_at:state.members[galleryMid]?.updatedAt});
+      if(state.members[galleryMid]){
+        state.members[galleryMid].photoUrl=photo.photo_url;
+        state.members[galleryMid].thumb=photo.thumb_url;
+        if(thumbMember) state.members[galleryMid].updatedAt=thumbMember.updated_at||null;
+        render(); renderPanel();
+      }
+      renderGallery(); toast(t('toastThumbnailSet'));
+    } catch(e){ toast(t('toastError',e.message)); }
+  });
+  document.getElementById('gallery-inp-photo').addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    e.target.value='';
+    handlePhotoUpload(galleryMid, f);
+  });
+}
+
+/* ═══════════════════════════
    INIT
 ═══════════════════════════ */
 async function initApp(){
-  toast('Chargement…');
+  initGallery();
+  toast(t('toastLoading'));
+  loadManualPos();
   try {
     await loadState();
     render(); renderPanel();
     setTimeout(centerView, 80);
-    toast('Arbre chargé');
+    toast(t('toastLoaded'));
     initRealtime(); // démarrer la sync temps réel
   } catch(e){
-    toast('Erreur de chargement : '+e.message);
+    toast(t('toastLoadError',e.message));
   }
 }
 
@@ -2053,6 +2970,297 @@ function closeMobilePanel(){
 btnPanelToggle.addEventListener('click', ()=>{
   panelEl.classList.contains('mobile-open') ? closeMobilePanel() : openMobilePanel();
 });
+
+/* ═══════════════════════════
+   ADMIN MODE
+═══════════════════════════ */
+const adminOverlay = document.getElementById('admin-overlay');
+const adminDrawer  = document.getElementById('admin-drawer');
+let _importData    = null;
+
+const EVENT_DOT = {
+  ADD_MEMBER:    '#4a9e5c',
+  EDIT_MEMBER:   '#3d6b8e',
+  DELETE_MEMBER: '#8e3d3d',
+  ADD_UNION:     '#c9973a',
+  ADD_CHILD:     '#4a9e5c',
+  DELETE_UNION:  '#8e3d3d',
+  UPLOAD_PHOTO:  '#3d6b8e',
+  RESTORE:       '#7c5c2e',
+  IMPORT:        '#7c5c2e',
+};
+
+let EVENT_TYPE_LABEL = Object.assign({}, I18N[lang].eventTypeLabel);
+
+function openAdmin(){
+  adminOverlay.classList.add('open');
+  adminDrawer.classList.add('open');
+  loadHistory();
+}
+function closeAdmin(){
+  adminOverlay.classList.remove('open');
+  adminDrawer.classList.remove('open');
+}
+
+/* ── Admin password gate ── */
+let adminUnlocked = !!sessionStorage.getItem('admin_unlocked');
+const adminPwdModal  = document.getElementById('admin-pwd-modal');
+const adminPwdInput  = document.getElementById('admin-pwd-input');
+const adminPwdError  = document.getElementById('admin-pwd-error');
+const adminPwdSubmit = document.getElementById('admin-pwd-submit');
+const adminPwdCancel = document.getElementById('admin-pwd-cancel');
+
+function showAdminPwdModal(){
+  adminPwdInput.value = '';
+  adminPwdError.style.display = 'none';
+  adminPwdModal.classList.add('open');
+  setTimeout(() => adminPwdInput.focus(), 50);
+}
+function hideAdminPwdModal(){
+  adminPwdModal.classList.remove('open');
+}
+
+async function tryAdminLogin(){
+  adminPwdError.style.display = 'none';
+  adminPwdSubmit.disabled = true;
+  try {
+    const res = await fetch('/api/admin-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: adminPwdInput.value }),
+    });
+    if(res.ok){
+      sessionStorage.setItem('admin_unlocked', '1');
+      adminUnlocked = true;
+      hideAdminPwdModal();
+      openAdmin();
+    } else {
+      adminPwdError.style.display = 'block';
+      adminPwdInput.select();
+    }
+  } catch {
+    adminPwdError.textContent = t('toastNetworkError');
+    adminPwdError.style.display = 'block';
+  } finally {
+    adminPwdSubmit.disabled = false;
+  }
+}
+
+adminPwdSubmit.addEventListener('click', tryAdminLogin);
+adminPwdCancel.addEventListener('click', hideAdminPwdModal);
+adminPwdInput.addEventListener('keydown', e => { if(e.key === 'Enter') tryAdminLogin(); });
+
+document.getElementById('btn-admin').addEventListener('click', () => {
+  if(adminUnlocked) openAdmin();
+  else showAdminPwdModal();
+});
+document.getElementById('admin-close-btn').addEventListener('click', closeAdmin);
+adminOverlay.addEventListener('click', closeAdmin);
+
+// Tabs
+adminDrawer.querySelectorAll('.admin-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    adminDrawer.querySelectorAll('.admin-tab').forEach(tab2 => tab2.classList.remove('active'));
+    adminDrawer.querySelectorAll('.admin-tab-pane').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('admin-pane-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+function fmtEventDate(iso){
+  const d = new Date(iso);
+  const loc = t('dateLocale');
+  return d.toLocaleDateString(loc,{day:'2-digit',month:'short'}) + ' ' +
+         d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});
+}
+
+function renderEventDetail(evt){
+  let html = '';
+  if(evt.before){
+    const b = Array.isArray(evt.before) ? evt.before.map(m=>m.name).join(', ') : (evt.before.name || JSON.stringify(evt.before,null,2));
+    html += `<div class="event-detail-lbl">${t('historyBefore')}</div><div class="event-detail-json">${b}</div>`;
+  }
+  if(evt.after){
+    const a = evt.after.name
+      ? evt.after.name + (evt.after.gen !== undefined ? ' '+t('historyGen',evt.after.gen) : '')
+      : JSON.stringify(evt.after, null, 2);
+    html += `<div class="event-detail-lbl">${t('historyAfter')}</div><div class="event-detail-json">${a}</div>`;
+  }
+  return html;
+}
+
+function renderHistoryList(events){
+  const list = document.getElementById('history-list');
+  if(!events.length){
+    list.innerHTML = `<div style="text-align:center;padding:40px 20px;color:var(--text3);font-size:13px">${t('historyEmpty')}</div>`;
+    return;
+  }
+  list.innerHTML = events.map(evt => {
+    const dot   = EVENT_DOT[evt.type] || '#9c8e7a';
+    const badge = EVENT_TYPE_LABEL[evt.type] || evt.type;
+    const detail = renderEventDetail(evt);
+    return `
+    <div class="event-item" data-id="${evt.id}">
+      <div class="event-header">
+        <span class="event-dot" style="background:${dot}"></span>
+        <span class="event-label">${evt.label}</span>
+        <span class="event-type-badge">${badge}</span>
+        <span class="event-date">${fmtEventDate(evt.at)}</span>
+      </div>
+      <div class="event-detail">
+        ${detail}
+        ${evt.type !== 'RESTORE' ? `
+        <div class="restore-wrap">
+          <button class="restore-btn" data-evt-id="${evt.id}">${t('historyRestore')}</button>
+        </div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Toggle expand
+  list.querySelectorAll('.event-item').forEach(item => {
+    item.querySelector('.event-header').addEventListener('click', () => {
+      item.classList.toggle('expanded');
+    });
+  });
+
+  // Restore avec confirmation inline
+  list.querySelectorAll('.restore-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const wrap = btn.closest('.restore-wrap');
+      if(btn.dataset.confirm === '1'){
+        doRestore(btn.dataset.evtId);
+        return;
+      }
+      btn.dataset.confirm = '1';
+      btn.textContent = t('historyConfirm');
+      btn.style.background = 'var(--danger-lt)';
+      btn.style.borderColor = '#d4a0a0';
+      btn.style.color = 'var(--danger)';
+      const cancel = document.createElement('span');
+      cancel.className = 'restore-cancel';
+      cancel.textContent = t('historyCancel');
+      cancel.addEventListener('click', e => {
+        e.stopPropagation();
+        btn.dataset.confirm = '';
+        btn.textContent = t('historyRestore');
+        btn.style.cssText = '';
+        cancel.remove();
+      });
+      wrap.appendChild(cancel);
+    });
+  });
+}
+
+async function loadHistory(){
+  const list = document.getElementById('history-list');
+  list.innerHTML = `<div style="text-align:center;padding:40px 20px;color:var(--text3);font-size:13px">${t('historyLoading')}</div>`;
+  try {
+    const { events } = await api('GET', 'history');
+    renderHistoryList(events);
+  } catch(e) {
+    list.innerHTML = `<div style="text-align:center;padding:40px 20px;color:var(--danger);font-size:13px">${t('historyError',e.message)}</div>`;
+  }
+}
+
+async function doRestore(eventId){
+  toast(t('toastRestoring'));
+  try {
+    await api('POST', 'history', { action: 'restore', eventId });
+    await loadState();
+    render(); renderPanel();
+    centerView();
+    toast(t('toastRestored'));
+    loadHistory();
+  } catch(e) {
+    toast(t('toastRestoreError',e.message));
+  }
+}
+
+// ── Export JSON ──
+document.getElementById('btn-export-json').addEventListener('click', async () => {
+  toast(t('toastExporting'));
+  try {
+    const res = await fetch('/api/history?export=1', { headers: getHeaders() });
+    if(!res.ok) throw new Error(t('toastExporting'));
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const date = new Date().toISOString().slice(0,10).replace(/-/g,'');
+    a.href = url; a.download = `arbre-${date}.json`;
+    a.click(); URL.revokeObjectURL(url);
+    toast(t('toastExported'));
+  } catch(e) {
+    toast(t('toastExportError',e.message));
+  }
+});
+
+// ── Import JSON ──
+document.getElementById('import-file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if(!data.tree || !data.tree.members) throw new Error('Format invalide');
+      _importData = data;
+      const preview = document.getElementById('import-preview');
+      const confirmBtn = document.getElementById('btn-import-confirm');
+      preview.style.display = 'block';
+      preview.innerHTML = t('importPreview',
+        data.tree.members.length,
+        data.tree.unions.length,
+        new Date(data.exportedAt).toLocaleDateString(t('dateLocale')),
+        data.history?.length
+      );
+      confirmBtn.style.display = 'flex';
+    } catch(err) {
+      toast(t('toastInvalidJson',err.message));
+    }
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('btn-import-confirm').addEventListener('click', async () => {
+  if(!_importData) return;
+  toast(t('toastImporting'));
+  try {
+    await api('POST', 'history', { action: 'import', tree: _importData.tree });
+    await loadState();
+    render(); renderPanel();
+    centerView();
+    _importData = null;
+    document.getElementById('import-preview').style.display = 'none';
+    document.getElementById('btn-import-confirm').style.display = 'none';
+    document.getElementById('import-file-input').value = '';
+    toast(t('toastImported'));
+    loadHistory();
+  } catch(e) {
+    toast(t('toastImportError',e.message));
+  }
+});
+
+document.getElementById('btn-reset-positions').addEventListener('click', ()=>{
+  manualPos = { members:{}, unions:{} };
+  saveManualPos();
+  render();
+  toast(t('toastPositionsReset'));
+});
+
+// ── Language switcher ──
+document.querySelectorAll('.lang-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    lang = btn.dataset.lang;
+    localStorage.setItem('lang', lang);
+    applyLang();
+  });
+});
+
+// ── Apply initial language (for static elements) ──
+applyLang();
 
 })();
 </script>

@@ -1,0 +1,18 @@
+# Variables d'environnement — ne jamais committer
+.env
+
+# Genere au build Netlify — ne pas committer
+public/_config.js
+
+# Dependances Node
+node_modules/
+
+# Fichiers systeme
+.DS_Store
+Thumbs.db
+
+# Local Netlify folder
+.netlify
+
+# Exports temporaires
+tmp/
